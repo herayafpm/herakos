@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\ActivityLog;
+use App\Models\Announcement;
 use App\Models\BankAccount;
 use App\Models\Booking;
 use App\Models\Expense;
@@ -10,6 +11,7 @@ use App\Models\ExpenseCategory;
 use App\Models\Facility;
 use App\Models\Inquiry;
 use App\Models\Invoice;
+use App\Models\MaintenanceTicket;
 use App\Models\Payment;
 use App\Models\Property;
 use App\Models\PropertyPhoto;
@@ -37,6 +39,7 @@ class DatabaseSeeder extends Seeder
         $properties = $this->seedProperties($facilities);
         $users = $this->seedUsers($properties);
         $this->seedTenantsAndBilling($properties, $users);
+        $this->seedCommunity($properties, $users);
         $this->seedBookings($properties, $users);
         $this->seedExpenses($properties, $categories, $users);
         $this->seedInquiries($properties);
@@ -117,6 +120,9 @@ class DatabaseSeeder extends Seeder
                 'booking_hold_minutes' => 60,
                 'dp_type' => 'percent',
                 'dp_value' => 20,
+                'late_fee_type' => 'fixed',
+                'late_fee_value' => 50000,
+                'late_fee_grace_days' => 3,
                 'sort_order' => 1,
             ],
         );
@@ -140,6 +146,9 @@ class DatabaseSeeder extends Seeder
                 'booking_hold_minutes' => 90,
                 'dp_type' => 'fixed',
                 'dp_value' => 1000000,
+                'late_fee_type' => 'percent',
+                'late_fee_value' => 2,
+                'late_fee_grace_days' => 5,
                 'sort_order' => 2,
             ],
         );
@@ -163,6 +172,9 @@ class DatabaseSeeder extends Seeder
                 'booking_hold_minutes' => 45,
                 'dp_type' => 'percent',
                 'dp_value' => 25,
+                'late_fee_type' => 'none',
+                'late_fee_value' => 0,
+                'late_fee_grace_days' => 0,
                 'sort_order' => 3,
             ],
         );
@@ -602,6 +614,115 @@ class DatabaseSeeder extends Seeder
      * @param  array<string, array{property: Property, units: array<string, Unit>}>  $properties
      * @param  array<string, User>  $users
      */
+    /**
+     * @param  array<string, array{property: Property, units: array<string, Unit>}>  $properties
+     * @param  array<string, User>  $users
+     */
+    private function seedCommunity(array $properties, array $users): void
+    {
+        $melati = $properties['melati']['property'];
+        $portalUser = $users['penghuni'];
+        $operasional = $users['operasional'];
+
+        // Kontrak yang sudah berakhir dengan deposit belum diselesaikan (contoh alur check-out).
+        $rizky = Tenant::query()->updateOrCreate(
+            ['email' => 'rizky.maulana@example.com'],
+            [
+                'property_id' => $melati->id,
+                'name' => 'Rizky Maulana',
+                'phone' => '081355556666',
+                'id_number' => '3374052003950005',
+                'address' => 'Jl. Sekaran Raya No. 7, Semarang',
+                'emergency_name' => 'Dian Maulana',
+                'emergency_phone' => '081355557777',
+                'notes' => 'Mantan penghuni Kamar B1, kontrak selesai dan menunggu penyelesaian deposit.',
+            ],
+        );
+
+        $endedAt = today()->subDays(5);
+        $endedStart = $endedAt->copy()->subYear()->addDay();
+        $unitB1 = $properties['melati']['units']['Kamar B1'];
+
+        Tenancy::query()->updateOrCreate(
+            [
+                'unit_id' => $unitB1->id,
+                'tenant_id' => $rizky->id,
+                'start_date' => $endedStart->toDateString(),
+            ],
+            [
+                'property_id' => $melati->id,
+                'end_date' => $endedAt->toDateString(),
+                'rent_amount' => 1800000,
+                'billing_cycle' => 'monthly',
+                'due_day' => 1,
+                'deposit_amount' => 500000,
+                'status' => Tenancy::STATUS_ENDED,
+                'ended_at' => $endedAt->copy()->setTime(10, 0),
+                'notes' => 'Kontrak 1 tahun selesai. Deposit Rp 500.000 belum diselesaikan.',
+            ],
+        );
+
+        Announcement::query()->updateOrCreate(
+            ['property_id' => $melati->id, 'title' => 'Pemeliharaan air PAM hari Sabtu'],
+            [
+                'body' => "Yth. penghuni Kos Melati Jaya,\n\nPada hari Sabtu pukul 08.00-12.00 akan dilakukan perbaikan pipa air PAM. Selama perbaikan, air mungkin tersedia dengan tekanan lebih rendah. Mohon menampung air secukupnya untuk kebutuhan pagi.\n\nTerima kasih atas pengertiannya.",
+                'created_by' => $users['owner']->id,
+                'published_at' => now()->subDay()->setTime(9, 0),
+            ],
+        );
+
+        Announcement::query()->updateOrCreate(
+            ['property_id' => $melati->id, 'title' => 'Jadwal kebersihan area parkir'],
+            [
+                'body' => 'Area parkir akan dibersihkan setiap hari Minggu pagi. Mohon pastikan kendaraan tidak menghalangi jalur pembersihan.',
+                'created_by' => $users['owner']->id,
+                'published_at' => now()->subDays(4)->setTime(10, 0),
+            ],
+        );
+
+        $budiTenancy = Tenancy::query()
+            ->whereHas('tenant', fn ($query) => $query->where('email', 'budi.santoso@example.com'))
+            ->first();
+
+        if ($budiTenancy) {
+            MaintenanceTicket::query()->updateOrCreate(
+                ['tenancy_id' => $budiTenancy->id, 'title' => 'AC kamar kurang dingin'],
+                [
+                    'property_id' => $budiTenancy->property_id,
+                    'unit_id' => $budiTenancy->unit_id,
+                    'tenant_id' => $budiTenancy->tenant_id,
+                    'created_by' => $portalUser->id,
+                    'description' => 'AC menyala normal tetapi udara tidak terasa dingin sejak dua hari terakhir, terutama siang hari. Mohon dibantu pengecekan.',
+                    'status' => MaintenanceTicket::STATUS_OPEN,
+                    'review_note' => null,
+                    'handled_by' => null,
+                    'handled_at' => null,
+                ],
+            );
+        }
+
+        $sitiTenancy = Tenancy::query()
+            ->whereHas('tenant', fn ($query) => $query->where('email', 'siti.aminah@example.com'))
+            ->first();
+
+        if ($sitiTenancy) {
+            MaintenanceTicket::query()->updateOrCreate(
+                ['tenancy_id' => $sitiTenancy->id, 'title' => 'Keran wastafel kamar mandi bocor'],
+                [
+                    'property_id' => $sitiTenancy->property_id,
+                    'unit_id' => $sitiTenancy->unit_id,
+                    'tenant_id' => $sitiTenancy->tenant_id,
+                    'created_by' => null,
+                    'description' => 'Keran wastafel menetes terus walau sudah ditutup rapat, membuat lantai kamar mandi basah.',
+                    'status' => MaintenanceTicket::STATUS_IN_PROGRESS,
+                    'review_note' => 'Teknisi sudah mengecek, penggantian karet keran dijadwalkan Kamis pagi.',
+                    'handled_by' => $operasional->id,
+                    'handled_at' => now()->subHours(20),
+                ],
+            );
+        }
+    }
+
     private function seedBookings(array $properties, array $users): void
     {
         $owner = $users['owner'];

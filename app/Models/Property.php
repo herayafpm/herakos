@@ -36,6 +36,9 @@ class Property extends Model
         'booking_hold_minutes',
         'dp_type',
         'dp_value',
+        'late_fee_type',
+        'late_fee_value',
+        'late_fee_grace_days',
         'sort_order',
     ];
 
@@ -49,6 +52,8 @@ class Property extends Model
             'booking_enabled' => 'boolean',
             'booking_hold_minutes' => 'integer',
             'dp_value' => 'decimal:2',
+            'late_fee_value' => 'decimal:2',
+            'late_fee_grace_days' => 'integer',
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
         ];
@@ -134,6 +139,24 @@ class Property extends Model
     public function coverUrl(): ?string
     {
         return $this->cover_image ? Storage::disk('public')->url($this->cover_image) : null;
+    }
+
+    public function hasLateFee(): bool
+    {
+        return in_array($this->late_fee_type, ['fixed', 'percent'], true) && (float) $this->late_fee_value > 0;
+    }
+
+    public function lateFeeLabel(): string
+    {
+        if (! $this->hasLateFee()) {
+            return 'Tanpa denda';
+        }
+
+        $fee = $this->late_fee_type === 'percent'
+            ? rtrim(rtrim(number_format((float) $this->late_fee_value, 2, ',', '.'), '0'), ',').'% dari sewa'
+            : rupiah((float) $this->late_fee_value);
+
+        return $fee.($this->late_fee_grace_days > 0 ? ' setelah '.$this->late_fee_grace_days.' hari' : '');
     }
 
     public function calculateDp(float $firstPeriodRent): float

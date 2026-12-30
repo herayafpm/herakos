@@ -113,6 +113,88 @@ class BillingService
         return $number;
     }
 
+    public function settleDeposit(Tenancy $tenancy, User $actor, float $deduction, ?string $note = null): Tenancy
+    {
+        return DB::transaction(function () use ($tenancy, $actor, $deduction, $note): Tenancy {
+            $tenancy = Tenancy::query()->with(['property', 'unit', 'tenant.user'])->lockForUpdate()->findOrFail($tenancy->id);
+
+            if ($tenancy->status === Tenancy::STATUS_ACTIVE) {
+                throw ValidationException::withMessages([
+                    'deposit' => 'Kontrak masih aktif. Akhiri kontrak terlebih dahulu sebelum menyelesaikan deposit.',
+                ]);
+            }
+
+            if ($tenancy->deposit_settled_at !== null) {
+                throw ValidationException::withMessages([
+                    'deposit' => 'Deposit kontrak ini sudah diselesaikan sebelumnya.',
+                ]);
+            }
+
+            $deposit = round((float) $tenancy->deposit_amount, 2);
+
+            if ($deposit <= 0) {
+                throw ValidationException::withMessages([
+                    'deposit' => 'Kontrak ini tidak memiliki deposit yang perlu diselesaikan.',
+                ]);
+            }
+
+            $deduction = round($deduction, 2);
+
+            if ($deduction < 0 || $deduction > $deposit) {
+                throw ValidationException::withMessages([
+                    'deposit_deduction_amount' => 'Potongan deposit harus antara 0 dan '.rupiah($deposit).'.',
+                ]);
+            }
+
+            $refund = round($deposit - $deduction, 2);
+            $note = $note !== null ? trim($note) : null;
+
+            $tenancy->update([
+                'deposit_deduction_amount' => $deduction,
+                'deposit_refund_amount' => $refund,
+                'deposit_note' => $note !== '' ? $note : null,
+                'deposit_settled_at' => now(),
+                'deposit_settled_by' => $actor->id,
+            ]);
+
+            $this->access->logActivity(
+                'tenancy.deposit_settled',
+                "Deposit kontrak #{$tenancy->id} diselesaikan: potongan ".rupiah($deduction).', dikembalikan '.rupiah($refund).'.',
+                $tenancy->property_id,
+                $tenancy,
+                [
+                    'deposit_amount' => $deposit,
+                    'deduction' => $deduction,
+                    'refund' => $refund,
+                    'note' => $note,
+                ],
+                $actor,
+            );
+
+            $tenant = $tenancy->tenant;
+            $lines = [
+                "Deposit kontrak sewa {$tenancy->unit?->name} di {$tenancy->property?->name} telah diselesaikan.",
+                'Deposit awal: '.rupiah($deposit).'.',
+                'Potongan: '.rupiah($deduction).'.',
+                'Dana dikembalikan: '.rupiah($refund).'.',
+            ];
+
+            if ($note) {
+                $lines[] = 'Catatan: '.$note;
+            }
+
+            $lines[] = 'Silakan hubungi pengelola bila ada pertanyaan mengenai perhitungan deposit.';
+
+            if ($tenant?->email) {
+                notify_email($tenant->email, 'Penyelesaian deposit sewa', $lines, '/portal', 'Buka portal', 'invoice');
+            } elseif ($tenant?->user) {
+                notify_database($tenant->user, 'Penyelesaian deposit sewa', $lines, '/portal', 'invoice');
+            }
+
+            return $tenancy->fresh(['property', 'unit', 'tenant', 'depositSettler']);
+        });
+    }
+
     public function endTenancy(Tenancy $tenancy, User $actor, ?CarbonInterface $endDate = null): Tenancy
     {
         return DB::transaction(function () use ($tenancy, $actor, $endDate): Tenancy {

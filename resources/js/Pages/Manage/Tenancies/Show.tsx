@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, CalendarX2, MessageCircle } from 'lucide-react';
+import { ArrowLeft, CalendarX2, HandCoins, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Field, Modal, PageHeader, SectionCard, formatDate, formatDateTime, formatRupiah } from '../../../Components/ui';
 
@@ -30,6 +30,11 @@ interface Props {
         due_day: number;
         rent_amount: number;
         deposit_amount: number;
+        deposit_deduction_amount: number;
+        deposit_refund_amount: number;
+        deposit_note: string | null;
+        deposit_settled_at: string | null;
+        deposit_settled_by_name: string | null;
         billing_cycle: string;
         billing_cycle_label: string;
         notes: string | null;
@@ -54,6 +59,7 @@ interface Props {
         [key: string]: any;
     };
     canManage: boolean;
+    canSettleDeposit: boolean;
     canInvoices: boolean;
     canPaymentsRecord: boolean;
 }
@@ -69,9 +75,14 @@ function todayString(): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export default function TenancyShow({ tenancy, canManage }: Props) {
+export default function TenancyShow({ tenancy, canManage, canSettleDeposit }: Props) {
     const [endOpen, setEndOpen] = useState(false);
+    const [depositOpen, setDepositOpen] = useState(false);
     const endForm = useForm({ end_date: todayString() });
+    const depositForm = useForm({ deposit_deduction_amount: 0, deposit_note: '' });
+    const depositDeduction = Math.max(0, Math.min(tenancy.deposit_amount, Number(depositForm.data.deposit_deduction_amount) || 0));
+    const depositRefund = Math.max(0, tenancy.deposit_amount - depositDeduction);
+    const depositError = (depositForm.errors as Record<string, string | undefined>).deposit;
 
     const tenant = tenancy.tenant && typeof tenancy.tenant === 'object' ? tenancy.tenant : null;
     const tenantName: string = tenant?.name ?? '-';
@@ -82,6 +93,14 @@ export default function TenancyShow({ tenancy, canManage }: Props) {
         endForm.post(`/manage/kontrak/${tenancy.id}/akhiri`, {
             preserveScroll: true,
             onSuccess: () => setEndOpen(false),
+        });
+    };
+
+    const submitDeposit = (event: React.FormEvent) => {
+        event.preventDefault();
+        depositForm.post(`/manage/kontrak/${tenancy.id}/deposit`, {
+            preserveScroll: true,
+            onSuccess: () => setDepositOpen(false),
         });
     };
 
@@ -166,6 +185,51 @@ export default function TenancyShow({ tenancy, canManage }: Props) {
                             </div>
                         </div>
                     </SectionCard>
+
+                    {tenancy.deposit_amount > 0 ? (
+                        <SectionCard title="Deposit & check-out" description="Pengembalian deposit setelah kontrak berakhir.">
+                            <dl className="space-y-2.5 text-sm">
+                                <div className="flex justify-between gap-3">
+                                    <dt className="text-slate-500">Deposit awal</dt>
+                                    <dd className="font-semibold text-slate-900">{formatRupiah(tenancy.deposit_amount)}</dd>
+                                </div>
+                                {tenancy.deposit_settled_at ? (
+                                    <>
+                                        <div className="flex justify-between gap-3">
+                                            <dt className="text-slate-500">Potongan</dt>
+                                            <dd className="font-medium text-rose-600">- {formatRupiah(tenancy.deposit_deduction_amount)}</dd>
+                                        </div>
+                                        <div className="flex justify-between gap-3 rounded-xl bg-emerald-50 px-3.5 py-2.5">
+                                            <dt className="font-medium text-emerald-800">Dana dikembalikan</dt>
+                                            <dd className="font-extrabold text-emerald-800">{formatRupiah(tenancy.deposit_refund_amount)}</dd>
+                                        </div>
+                                        {tenancy.deposit_note ? (
+                                            <div className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+                                                Catatan: {tenancy.deposit_note}
+                                            </div>
+                                        ) : null}
+                                        <p className="text-xs text-slate-400">
+                                            Diselesaikan {tenancy.deposit_settled_at ? formatDateTime(tenancy.deposit_settled_at) : '-'}
+                                            {tenancy.deposit_settled_by_name ? ` oleh ${tenancy.deposit_settled_by_name}` : ''}
+                                        </p>
+                                    </>
+                                ) : tenancy.status === 'active' ? (
+                                    <p className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">
+                                        Deposit dapat diselesaikan setelah kontrak diakhiri (check-out).
+                                    </p>
+                                ) : canSettleDeposit ? (
+                                    <>
+                                        <p className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+                                            Kontrak sudah berakhir. Hitung potongan (bila ada) lalu kembalikan sisa deposit kepada penghuni.
+                                        </p>
+                                        <button type="button" onClick={() => setDepositOpen(true)} className="hk-btn hk-btn-primary w-full">
+                                            <HandCoins className="h-4 w-4" /> Selesaikan deposit
+                                        </button>
+                                    </>
+                                ) : null}
+                            </dl>
+                        </SectionCard>
+                    ) : null}
                 </div>
 
                 <div className="space-y-6 lg:col-span-7">
@@ -273,6 +337,62 @@ export default function TenancyShow({ tenancy, canManage }: Props) {
                         </button>
                         <button type="submit" disabled={endForm.processing} className="hk-btn hk-btn-danger">
                             {endForm.processing ? 'Memproses...' : 'Akhiri kontrak'}
+                        </button>
+                    </div>
+                </form>
+            </Modal>
+
+            <Modal
+                open={depositOpen}
+                onClose={() => setDepositOpen(false)}
+                title="Selesaikan Deposit"
+                description={`Deposit awal ${formatRupiah(tenancy.deposit_amount)} · ${tenantName}`}
+            >
+                <form onSubmit={submitDeposit} className="space-y-4">
+                    <Field
+                        label="Potongan deposit (Rp)"
+                        error={depositForm.errors.deposit_deduction_amount}
+                        hint="Isi 0 bila tidak ada potongan. Potongan dapat mencakup tunggakan, kerusakan, atau biaya pembersihan."
+                    >
+                        <input
+                            type="number"
+                            min={0}
+                            max={tenancy.deposit_amount}
+                            step="1"
+                            value={depositForm.data.deposit_deduction_amount}
+                            onChange={(e) => depositForm.setData('deposit_deduction_amount', Number(e.target.value))}
+                            className="hk-input"
+                            required
+                        />
+                    </Field>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded-xl bg-rose-50 px-3.5 py-3">
+                            <p className="text-xs font-medium text-rose-600">Potongan</p>
+                            <p className="mt-0.5 font-bold text-rose-800">{formatRupiah(depositDeduction)}</p>
+                        </div>
+                        <div className="rounded-xl bg-emerald-50 px-3.5 py-3">
+                            <p className="text-xs font-medium text-emerald-600">Dikembalikan</p>
+                            <p className="mt-0.5 font-bold text-emerald-800">{formatRupiah(depositRefund)}</p>
+                        </div>
+                    </div>
+                    <Field label="Catatan (opsional)" error={depositForm.errors.deposit_note} hint="Tampil di detail kontrak dan disertakan pada notifikasi ke penghuni.">
+                        <textarea
+                            rows={3}
+                            value={depositForm.data.deposit_note}
+                            onChange={(e) => depositForm.setData('deposit_note', e.target.value)}
+                            className="hk-input"
+                            placeholder="Contoh: potongan Rp 150.000 untuk perbaikan kunci dan pembersihan kamar."
+                        />
+                    </Field>
+                    {depositError ? (
+                        <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">{depositError}</p>
+                    ) : null}
+                    <div className="flex justify-end gap-2">
+                        <button type="button" onClick={() => setDepositOpen(false)} className="hk-btn hk-btn-secondary">
+                            Batal
+                        </button>
+                        <button type="submit" disabled={depositForm.processing} className="hk-btn hk-btn-primary">
+                            {depositForm.processing ? 'Memproses...' : 'Selesaikan deposit'}
                         </button>
                     </div>
                 </form>

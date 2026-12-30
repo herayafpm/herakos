@@ -16,6 +16,7 @@ import {
     Globe,
     LayoutDashboard,
     LogOut,
+    Megaphone,
     Menu,
     MessageSquare,
     QrCode,
@@ -26,6 +27,7 @@ import {
     UserCog,
     Users,
     Wallet,
+    Wrench,
     X,
     type LucideIcon,
 } from 'lucide-react';
@@ -694,6 +696,8 @@ export function ManageLayout({ children }: { children: ReactNode }) {
                     visible: can('bookings.view') || can('bookings.manage') || can('bookings.verify'),
                 },
                 { label: 'Prospek', href: '/manage/prospek', icon: MessageSquare, visible: can('inquiries.manage') },
+                { label: 'Laporan Kerusakan', href: '/manage/laporan-kerusakan', icon: Wrench, visible: can('maintenance.manage') },
+                { label: 'Pengumuman', href: '/manage/pengumuman', icon: Megaphone, visible: can('tenants.manage') },
             ],
         },
         {
@@ -746,6 +750,8 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                 { label: 'Tagihan', href: '/portal/tagihan', icon: Receipt, visible: true },
                 { label: 'Pembayaran', href: '/portal/pembayaran', icon: CreditCard, visible: true },
                 { label: 'Perpanjangan', href: '/portal/perpanjangan', icon: CalendarClock, visible: true },
+                { label: 'Lapor Kerusakan', href: '/portal/laporan', icon: Wrench, visible: true },
+                { label: 'Pengumuman', href: '/portal/pengumuman', icon: Megaphone, visible: true },
             ],
         },
     ];

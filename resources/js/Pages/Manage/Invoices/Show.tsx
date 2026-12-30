@@ -31,6 +31,9 @@ interface InvoiceDetail {
     period_end: string;
     due_date: string;
     amount: number;
+    base_amount: number;
+    late_fee_amount: number;
+    late_fee_applied_at: string | null;
     paid: number;
     remaining: number;
     status: string;
@@ -177,10 +180,27 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                         </dl>
 
                         <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
-                            <div className="flex justify-between gap-3">
-                                <span className="text-slate-500">Nominal tagihan</span>
-                                <span className="font-semibold text-slate-900">{formatRupiah(invoice.amount)}</span>
-                            </div>
+                            {invoice.late_fee_amount > 0 ? (
+                                <>
+                                    <div className="flex justify-between gap-3">
+                                        <span className="text-slate-500">Biaya sewa</span>
+                                        <span className="font-medium text-slate-900">{formatRupiah(invoice.base_amount)}</span>
+                                    </div>
+                                    <div className="flex justify-between gap-3">
+                                        <span className="text-slate-500">Denda keterlambatan</span>
+                                        <span className="font-semibold text-rose-600">+ {formatRupiah(invoice.late_fee_amount)}</span>
+                                    </div>
+                                    <div className="flex justify-between gap-3">
+                                        <span className="text-slate-500">Total tagihan</span>
+                                        <span className="font-semibold text-slate-900">{formatRupiah(invoice.amount)}</span>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="flex justify-between gap-3">
+                                    <span className="text-slate-500">Nominal tagihan</span>
+                                    <span className="font-semibold text-slate-900">{formatRupiah(invoice.amount)}</span>
+                                </div>
+                            )}
                             <div className="flex justify-between gap-3">
                                 <span className="text-slate-500">Sudah dibayar</span>
                                 <span className="font-semibold text-emerald-700">{formatRupiah(invoice.paid)}</span>

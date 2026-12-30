@@ -32,6 +32,11 @@ class Tenancy extends Model
         'billing_cycle',
         'due_day',
         'deposit_amount',
+        'deposit_deduction_amount',
+        'deposit_refund_amount',
+        'deposit_note',
+        'deposit_settled_at',
+        'deposit_settled_by',
         'status',
         'notes',
         'ended_at',
@@ -48,6 +53,9 @@ class Tenancy extends Model
             'rent_amount' => 'decimal:2',
             'due_day' => 'integer',
             'deposit_amount' => 'decimal:2',
+            'deposit_deduction_amount' => 'decimal:2',
+            'deposit_refund_amount' => 'decimal:2',
+            'deposit_settled_at' => 'datetime',
             'ended_at' => 'datetime',
         ];
     }
@@ -80,6 +88,21 @@ class Tenancy extends Model
     public function renewals(): HasMany
     {
         return $this->hasMany(TenancyRenewal::class)->latest();
+    }
+
+    public function depositSettler(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deposit_settled_by');
+    }
+
+    public function hasDeposit(): bool
+    {
+        return (float) $this->deposit_amount > 0;
+    }
+
+    public function depositSettled(): bool
+    {
+        return $this->deposit_settled_at !== null;
     }
 
     public function isCurrentlyOccupied(): bool

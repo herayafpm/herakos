@@ -140,6 +140,9 @@ class PropertyController extends Controller
                 'booking_hold_minutes' => $property->booking_hold_minutes,
                 'dp_type' => $property->dp_type,
                 'dp_value' => (float) $property->dp_value,
+                'late_fee_type' => $property->late_fee_type ?? 'none',
+                'late_fee_value' => (float) $property->late_fee_value,
+                'late_fee_grace_days' => (int) $property->late_fee_grace_days,
                 'cover_url' => $property->coverUrl(),
                 'facilities' => $property->facilities->pluck('id')->all(),
                 'photos' => $property->photos->map(fn (PropertyPhoto $photo): array => [
@@ -255,6 +258,9 @@ class PropertyController extends Controller
             'booking_hold_minutes' => ['required', 'integer', 'between:5,10080'],
             'dp_type' => ['required', 'in:percent,fixed'],
             'dp_value' => ['required', 'numeric', 'min:1'],
+            'late_fee_type' => ['sometimes', 'in:none,fixed,percent'],
+            'late_fee_value' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'late_fee_grace_days' => ['nullable', 'integer', 'min:0', 'max:90'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'facilities' => ['nullable', 'array'],
             'facilities.*' => ['integer', 'exists:facilities,id'],
@@ -274,6 +280,24 @@ class PropertyController extends Controller
             ]);
         }
 
+        $lateFeeType = $validated['late_fee_type'] ?? 'none';
+
+        if ($lateFeeType !== 'none') {
+            $lateFeeValue = (float) ($validated['late_fee_value'] ?? 0);
+
+            if ($lateFeeValue <= 0) {
+                throw ValidationException::withMessages([
+                    'late_fee_value' => 'Nominal/persentase denda keterlambatan harus lebih dari 0.',
+                ]);
+            }
+
+            if ($lateFeeType === 'percent' && $lateFeeValue > 100) {
+                throw ValidationException::withMessages([
+                    'late_fee_value' => 'Denda persentase tidak boleh melebihi 100%.',
+                ]);
+            }
+        }
+
         return $validated;
     }
 
@@ -283,6 +307,8 @@ class PropertyController extends Controller
      */
     private function extractData(Request $request, array $validated): array
     {
+        $lateFeeType = $validated['late_fee_type'] ?? 'none';
+
         return [
             'name' => $validated['name'],
             'type' => $validated['type'],
@@ -299,6 +325,9 @@ class PropertyController extends Controller
             'booking_hold_minutes' => (int) $validated['booking_hold_minutes'],
             'dp_type' => $validated['dp_type'],
             'dp_value' => $validated['dp_value'],
+            'late_fee_type' => $lateFeeType,
+            'late_fee_value' => $lateFeeType === 'none' ? 0 : ($validated['late_fee_value'] ?? 0),
+            'late_fee_grace_days' => $lateFeeType === 'none' ? 0 : (int) ($validated['late_fee_grace_days'] ?? 0),
             'sort_order' => (int) ($validated['sort_order'] ?? 0),
         ];
     }

@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Manager\AnnouncementController;
 use App\Http\Controllers\Manager\BookingController;
 use App\Http\Controllers\Manager\DashboardController;
 use App\Http\Controllers\Manager\ExpenseController;
 use App\Http\Controllers\Manager\InquiryController;
 use App\Http\Controllers\Manager\InvoiceController;
+use App\Http\Controllers\Manager\MaintenanceTicketController;
 use App\Http\Controllers\Manager\PaymentController;
 use App\Http\Controllers\Manager\PropertyController;
 use App\Http\Controllers\Manager\QrisController;
@@ -47,6 +49,7 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::post('/kontrak', [TenancyController::class, 'store'])->name('tenancies.store');
         Route::get('/kontrak/{tenancy}', [TenancyController::class, 'show'])->name('tenancies.show');
         Route::post('/kontrak/{tenancy}/akhiri', [TenancyController::class, 'end'])->name('tenancies.end');
+        Route::post('/kontrak/{tenancy}/deposit', [TenancyController::class, 'settleDeposit'])->name('tenancies.deposit');
 
         Route::post('/perpanjangan/{renewal}/setujui', [RenewalController::class, 'approve'])->name('renewals.approve');
         Route::post('/perpanjangan/{renewal}/tolak', [RenewalController::class, 'reject'])->name('renewals.reject');
@@ -80,6 +83,13 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::get('/prospek', [InquiryController::class, 'index'])->name('inquiries.index');
         Route::put('/prospek/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');
         Route::delete('/prospek/{inquiry}', [InquiryController::class, 'destroy'])->name('inquiries.destroy');
+
+        Route::get('/laporan-kerusakan', [MaintenanceTicketController::class, 'index'])->name('maintenance.index');
+        Route::put('/laporan-kerusakan/{ticket}', [MaintenanceTicketController::class, 'update'])->name('maintenance.update');
+
+        Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
+        Route::post('/pengumuman', [AnnouncementController::class, 'store'])->name('announcements.store');
+        Route::delete('/pengumuman/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
 
         Route::middleware('role:manager')->group(function (): void {
             Route::get('/staf', [StaffController::class, 'index'])->name('staff.index');

@@ -26,6 +26,9 @@ export default function PropertyForm({ property, facilities }: { property: any |
         booking_hold_minutes: property?.booking_hold_minutes ?? 60,
         dp_type: property?.dp_type ?? 'percent',
         dp_value: property?.dp_value ?? 20,
+        late_fee_type: property?.late_fee_type ?? 'none',
+        late_fee_value: property?.late_fee_value ?? 0,
+        late_fee_grace_days: property?.late_fee_grace_days ?? 0,
         sort_order: property?.sort_order ?? 0,
         facilities: (property?.facilities ?? []) as number[],
         cover: null as File | null,
@@ -191,6 +194,55 @@ export default function PropertyForm({ property, facilities }: { property: any |
                                 <Field label="Urutan tampil" error={form.errors.sort_order} hint="Angka kecil tampil lebih dulu.">
                                     <input type="number" min={0} value={form.data.sort_order} onChange={(e) => form.setData('sort_order', e.target.value as any)} className="hk-input" />
                                 </Field>
+                            </div>
+                        </SectionCard>
+
+                        <SectionCard title="Denda keterlambatan" description="Dikenakan otomatis oleh scheduler harian pada tagihan yang melewati jatuh tempo dan masa tenggang.">
+                            <div className="space-y-4">
+                                <Field label="Jenis denda" error={form.errors.late_fee_type}>
+                                    <select value={form.data.late_fee_type} onChange={(e) => form.setData('late_fee_type', e.target.value)} className="hk-input">
+                                        <option value="none">Tanpa denda</option>
+                                        <option value="fixed">Nominal tetap (rupiah)</option>
+                                        <option value="percent">Persentase dari nilai sewa</option>
+                                    </select>
+                                </Field>
+                                {form.data.late_fee_type !== 'none' ? (
+                                    <>
+                                        <Field
+                                            label={form.data.late_fee_type === 'percent' ? 'Denda (%)' : 'Denda (Rp)'}
+                                            error={form.errors.late_fee_value}
+                                            hint={form.data.late_fee_type === 'percent' ? 'Dihitung dari nilai tagihan sewa, maksimal 100%.' : 'Nominal tetap per tagihan terlambat.'}
+                                        >
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                min={0.01}
+                                                max={form.data.late_fee_type === 'percent' ? 100 : 999999999}
+                                                value={form.data.late_fee_value}
+                                                onChange={(e) => form.setData('late_fee_value', e.target.value as any)}
+                                                className="hk-input"
+                                                required
+                                            />
+                                        </Field>
+                                        <Field
+                                            label="Masa tenggang (hari)"
+                                            error={form.errors.late_fee_grace_days}
+                                            hint="Jumlah hari setelah jatuh tempo sebelum denda dikenakan. Isi 0 untuk langsung dikenakan sehari setelah jatuh tempo."
+                                        >
+                                            <input
+                                                type="number"
+                                                min={0}
+                                                max={90}
+                                                value={form.data.late_fee_grace_days}
+                                                onChange={(e) => form.setData('late_fee_grace_days', e.target.value as any)}
+                                                className="hk-input"
+                                            />
+                                        </Field>
+                                        <p className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+                                            Denda hanya dikenakan sekali per tagihan selama tagihan belum lunas/dibatalkan. Penghuni menerima notifikasi saat denda diterapkan.
+                                        </p>
+                                    </>
+                                ) : null}
                             </div>
                         </SectionCard>
 

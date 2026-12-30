@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Models\Announcement;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Tenancy;
@@ -43,6 +44,16 @@ class PortalController extends Controller
             ->limit(5)
             ->get();
 
+        $announcements = Announcement::query()
+            ->with('property')
+            ->whereIn('property_id', $tenancies->pluck('property_id')->push($tenant->property_id)->filter()->unique()->values()->all())
+            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now())
+            ->latest('published_at')
+            ->latest('id')
+            ->limit(3)
+            ->get();
+
         return Inertia::render('Portal/Dashboard', [
             'tenant' => [
                 'name' => $tenant->name,
@@ -79,6 +90,7 @@ class PortalController extends Controller
                 'period_end' => $invoice->period_end->toDateString(),
                 'due_date' => $invoice->due_date->toDateString(),
                 'amount' => (float) $invoice->amount,
+                'late_fee_amount' => (float) $invoice->late_fee_amount,
                 'remaining' => $invoice->remainingAmount(),
                 'status' => $invoice->status,
                 'status_label' => $invoice->statusLabel(),
@@ -95,6 +107,14 @@ class PortalController extends Controller
                 'invoice_number' => $payment->invoice?->invoice_number,
                 'invoice_id' => $payment->invoice_id,
                 'paid_at' => $payment->paid_at?->format('Y-m-d H:i'),
+            ])->all(),
+            'announcements' => $announcements->map(fn (Announcement $announcement): array => [
+                'id' => $announcement->id,
+                'title' => $announcement->title,
+                'body' => $announcement->body,
+                'property' => $announcement->property?->name,
+                'published_at' => $announcement->published_at?->format('Y-m-d H:i'),
+                'published_label' => $announcement->published_at?->diffForHumans(),
             ])->all(),
         ]);
     }

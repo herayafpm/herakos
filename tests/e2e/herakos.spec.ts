@@ -79,6 +79,14 @@ test.describe('Dashboard pengelola', () => {
         await expect(page.getByRole('link', { name: /^Ringkasan \(CSV\)$/ })).toBeVisible();
         await expect(page.getByRole('link', { name: /^Pemasukan \(CSV\)$/ })).toBeVisible();
 
+        await page.goto('/manage/laporan-kerusakan');
+        await expect(page.getByRole('heading', { name: 'Laporan Kerusakan', exact: true, level: 1 })).toBeVisible();
+        await expect(page.getByText('AC kamar kurang dingin').first()).toBeVisible();
+
+        await page.goto('/manage/pengumuman');
+        await expect(page.getByRole('heading', { name: 'Pengumuman', exact: true, level: 1 })).toBeVisible();
+        await expect(page.getByText('Pemeliharaan air PAM hari Sabtu').first()).toBeVisible();
+
         await page.goto('/manage/qris');
         await expect(page.getByRole('heading', { name: 'QRIS Dinamis', exact: true, level: 1 })).toBeVisible();
 
@@ -124,6 +132,14 @@ test.describe('Portal penghuni', () => {
         await page.goto('/portal/perpanjangan');
         await expect(page.getByRole('heading', { name: 'Perpanjangan Sewa', level: 1 })).toBeVisible();
         await expect(page.getByText('Kontrak aktif').first()).toBeVisible();
+
+        await page.goto('/portal/laporan');
+        await expect(page.getByRole('heading', { name: 'Lapor Kerusakan', level: 1 })).toBeVisible();
+        await expect(page.getByText('AC kamar kurang dingin').first()).toBeVisible();
+
+        await page.goto('/portal/pengumuman');
+        await expect(page.getByRole('heading', { name: 'Pengumuman', level: 1 })).toBeVisible();
+        await expect(page.getByText('Pemeliharaan air PAM hari Sabtu').first()).toBeVisible();
     });
 });
 

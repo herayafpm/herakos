@@ -33,6 +33,7 @@ class User extends Authenticatable
         'invoice' => 'Tagihan & pengingat',
         'inquiry' => 'Pesan & prospek',
         'account' => 'Akun & keamanan',
+        'general' => 'Pengumuman & informasi properti',
     ];
 
     /**

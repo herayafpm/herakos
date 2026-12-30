@@ -20,6 +20,8 @@ final class Permissions
 
     public const INQUIRIES_MANAGE = 'inquiries.manage';
 
+    public const MAINTENANCE_MANAGE = 'maintenance.manage';
+
     public const INVOICES_MANAGE = 'invoices.manage';
 
     public const PAYMENTS_VERIFY = 'payments.verify';
@@ -42,6 +44,7 @@ final class Permissions
         self::BOOKINGS_MANAGE,
         self::BOOKINGS_VERIFY,
         self::INQUIRIES_MANAGE,
+        self::MAINTENANCE_MANAGE,
         self::INVOICES_MANAGE,
         self::PAYMENTS_VERIFY,
         self::PAYMENTS_RECORD,
@@ -68,6 +71,7 @@ final class Permissions
                 self::BOOKINGS_VIEW,
                 self::BOOKINGS_MANAGE,
                 self::INQUIRIES_MANAGE,
+                self::MAINTENANCE_MANAGE,
                 self::REPORTS_VIEW,
             ],
         ],
@@ -99,6 +103,7 @@ final class Permissions
             self::BOOKINGS_MANAGE => 'Kelola booking & check-in',
             self::BOOKINGS_VERIFY => 'Verifikasi DP booking',
             self::INQUIRIES_MANAGE => 'Kelola prospek',
+            self::MAINTENANCE_MANAGE => 'Kelola laporan kerusakan',
             self::INVOICES_MANAGE => 'Kelola tagihan',
             self::PAYMENTS_VERIFY => 'Verifikasi pembayaran',
             self::PAYMENTS_RECORD => 'Catat pembayaran manual',

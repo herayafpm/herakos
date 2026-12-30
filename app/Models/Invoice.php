@@ -30,6 +30,8 @@ class Invoice extends Model
         'period_end',
         'due_date',
         'amount',
+        'late_fee_amount',
+        'late_fee_applied_at',
         'status',
         'notes',
         'reminder_h3_at',
@@ -47,6 +49,8 @@ class Invoice extends Model
             'period_end' => 'date',
             'due_date' => 'date',
             'amount' => 'decimal:2',
+            'late_fee_amount' => 'decimal:2',
+            'late_fee_applied_at' => 'datetime',
             'reminder_h3_at' => 'datetime',
             'reminder_due_at' => 'datetime',
             'reminder_overdue_at' => 'datetime',
@@ -66,6 +70,16 @@ class Invoice extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class)->latest();
+    }
+
+    public function baseAmount(): float
+    {
+        return (float) max(0, (float) $this->amount - (float) $this->late_fee_amount);
+    }
+
+    public function hasLateFee(): bool
+    {
+        return (float) $this->late_fee_amount > 0;
     }
 
     public function paidAmount(): float

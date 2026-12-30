@@ -187,6 +187,7 @@ class TenancyController extends Controller
             'property',
             'unit',
             'tenant.user',
+            'depositSettler',
             'booking',
             'invoices' => fn ($query) => $query->orderBy('period_start'),
             'invoices.payments',
@@ -204,6 +205,11 @@ class TenancyController extends Controller
                 'due_day' => $tenancy->due_day,
                 'rent_amount' => (float) $tenancy->rent_amount,
                 'deposit_amount' => (float) $tenancy->deposit_amount,
+                'deposit_deduction_amount' => (float) $tenancy->deposit_deduction_amount,
+                'deposit_refund_amount' => (float) $tenancy->deposit_refund_amount,
+                'deposit_note' => $tenancy->deposit_note,
+                'deposit_settled_at' => $tenancy->deposit_settled_at?->format('Y-m-d H:i'),
+                'deposit_settled_by_name' => $tenancy->depositSettler?->name,
                 'billing_cycle' => $tenancy->billing_cycle,
                 'billing_cycle_label' => $tenancy->cycleLabel(),
                 'notes' => $tenancy->notes,
@@ -235,6 +241,10 @@ class TenancyController extends Controller
                 ])->all(),
             ],
             'canManage' => $request->user()->hasPermissionOn($tenancy->property_id, Permissions::TENANCIES_MANAGE),
+            'canSettleDeposit' => $request->user()->hasPermissionOn($tenancy->property_id, Permissions::TENANCIES_MANAGE)
+                && $tenancy->status !== Tenancy::STATUS_ACTIVE
+                && $tenancy->hasDeposit()
+                && ! $tenancy->depositSettled(),
             'canInvoices' => $request->user()->hasPermissionOn($tenancy->property_id, Permissions::INVOICES_MANAGE),
             'canPaymentsRecord' => $request->user()->hasPermissionOn($tenancy->property_id, Permissions::PAYMENTS_RECORD),
         ]);
@@ -257,6 +267,29 @@ class TenancyController extends Controller
         return redirect()
             ->route('manage.tenancies.show', $tenancy)
             ->with('success', 'Kontrak telah diakhiri per '.$endDate->format('d/m/Y').'.');
+    }
+
+    public function settleDeposit(Request $request, Tenancy $tenancy): RedirectResponse
+    {
+        $this->access->authorize($request->user(), $tenancy->property_id, Permissions::TENANCIES_MANAGE);
+
+        $validated = $request->validate([
+            'deposit_deduction_amount' => ['required', 'numeric', 'min:0'],
+            'deposit_note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'deposit_deduction_amount.required' => 'Nominal potongan deposit wajib diisi (isi 0 bila tidak ada potongan).',
+        ]);
+
+        $this->billing->settleDeposit(
+            $tenancy,
+            $request->user(),
+            (float) $validated['deposit_deduction_amount'],
+            $validated['deposit_note'] ?? null,
+        );
+
+        return redirect()
+            ->route('manage.tenancies.show', $tenancy)
+            ->with('success', 'Deposit kontrak berhasil diselesaikan.');
     }
 
     /**

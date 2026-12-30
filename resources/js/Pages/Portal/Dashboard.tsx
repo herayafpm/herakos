@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { AlertTriangle, CalendarDays, CheckCircle2, Clock, CreditCard, Home, Receipt, Wallet } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock, CreditCard, Home, Megaphone, Receipt, Wallet } from 'lucide-react';
 import { Badge, EmptyState, PageHeader, SectionCard, StatCard, formatDate, formatDateTime, formatRupiah } from '../../Components/ui';
 
 interface TenancyInfo {
@@ -60,9 +60,19 @@ interface Props {
     };
     invoices: InvoiceRow[];
     payments: PaymentRow[];
+    announcements?: AnnouncementItem[];
 }
 
-export default function PortalDashboard({ tenant, tenancy, summary, invoices, payments }: Props) {
+interface AnnouncementItem {
+    id: number;
+    title: string;
+    body: string;
+    property: string | null;
+    published_at: string | null;
+    published_label: string | null;
+}
+
+export default function PortalDashboard({ tenant, tenancy, summary, invoices, payments, announcements = [] }: Props) {
     return (
         <>
             <Head title="Portal Penghuni" />
@@ -148,6 +158,35 @@ export default function PortalDashboard({ tenant, tenancy, summary, invoices, pa
                             <EmptyState title="Belum ada kontrak" description="Kontrak sewa Anda akan tampil di sini setelah check-in." />
                         )}
                     </SectionCard>
+
+                    {announcements.length > 0 ? (
+                        <SectionCard
+                            title="Pengumuman"
+                            description="Informasi terbaru dari pengelola."
+                            action={
+                                <Link href="/portal/pengumuman" className="hk-link text-sm">
+                                    Semua &rarr;
+                                </Link>
+                            }
+                            bodyClassName="p-0"
+                        >
+                            <ul className="divide-y divide-slate-100">
+                                {announcements.map((announcement) => (
+                                    <li key={announcement.id} className="px-5 py-3.5">
+                                        <p className="flex items-start gap-2 text-sm font-semibold text-slate-900">
+                                            <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                                            {announcement.title}
+                                        </p>
+                                        <p className="mt-1 line-clamp-2 pl-6 text-xs leading-5 whitespace-pre-line text-slate-500">{announcement.body}</p>
+                                        <p className="mt-1 pl-6 text-[11px] text-slate-400">
+                                            {announcement.property ?? '-'}
+                                            {announcement.published_label ? ` · ${announcement.published_label}` : ''}
+                                        </p>
+                                    </li>
+                                ))}
+                            </ul>
+                        </SectionCard>
+                    ) : null}
 
                     <SectionCard title="Pembayaran terbaru" bodyClassName="p-0">
                         {payments.length === 0 ? (

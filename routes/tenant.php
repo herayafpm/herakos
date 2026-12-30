@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\PaymentReceiptController;
+use App\Http\Controllers\Tenant\AnnouncementController;
 use App\Http\Controllers\Tenant\InvoiceController;
+use App\Http\Controllers\Tenant\MaintenanceTicketController;
 use App\Http\Controllers\Tenant\PortalController;
 use App\Http\Controllers\Tenant\RenewalController;
 use Illuminate\Support\Facades\Route;
@@ -21,4 +23,9 @@ Route::middleware(['auth', 'role:tenant'])
 
         Route::get('/perpanjangan', [RenewalController::class, 'index'])->name('renewal.index');
         Route::post('/perpanjangan', [RenewalController::class, 'store'])->middleware('throttle:10,1')->name('renewal.store');
+
+        Route::get('/laporan', [MaintenanceTicketController::class, 'index'])->name('maintenance.index');
+        Route::post('/laporan', [MaintenanceTicketController::class, 'store'])->middleware('throttle:10,1')->name('maintenance.store');
+
+        Route::get('/pengumuman', [AnnouncementController::class, 'index'])->name('announcements.index');
     });
