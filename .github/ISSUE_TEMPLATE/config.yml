@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Panduan Penggunaan
+    url: https://github.com/herayafpm/herakos/blob/main/docs/PANDUAN_PENGGUNAAN.md
+    about: Langkah pemakaian per peran (owner, staf, penghuni, pengunjung)
+  - name: Dokumentasi Fitur
+    url: https://github.com/herayafpm/herakos/blob/main/docs/FITUR.md
+    about: Aturan bisnis, status, matriks izin, dan batasan

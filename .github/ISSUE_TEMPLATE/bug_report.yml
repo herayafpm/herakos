@@ -1,0 +1,61 @@
+name: Laporan Bug
+description: Laporkan bug atau perilaku tak terduga pada Herakos
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih telah membantu memperbaiki Herakos! Jangan sertakan data pribadi, kata sandi, payload QRIS asli, atau bukti pembayaran nyata di laporan.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Ringkasan bug
+      description: Jelaskan apa yang terjadi dan apa yang Anda harapkan.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah reproduksi
+      placeholder: |
+        1. Masuk sebagai owner
+        2. Buka menu ...
+        3. Klik ...
+        4. Lihat hasilnya
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area terdampak
+      options:
+        - Website publik / booking
+        - Dashboard pengelola
+        - Tagihan / pembayaran / QRIS
+        - Portal penghuni
+        - Laporan / ekspor
+        - Autentikasi / undangan / reset kata sandi
+        - Lainnya
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versi / commit
+      placeholder: v1.0.0 atau hash commit
+  - type: textarea
+    id: environment
+    attributes:
+      label: Lingkungan
+      placeholder: |
+        - PHP: 8.4
+        - Database: SQLite / MySQL
+        - Browser: Chrome 130
+        - OS: Windows 11 / Ubuntu
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log atau tangkapan layar
+      description: Tempel pesan error (tanpa data sensitif) atau unggah tangkapan layar.
+      render: shell

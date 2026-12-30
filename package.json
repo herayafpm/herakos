@@ -5,9 +5,11 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test:e2e": "playwright test"
     },
     "devDependencies": {
+        "@playwright/test": "^1.66.1",
         "@tailwindcss/vite": "^4.0.0",
         "@types/node": "^26.6.12",
         "@types/react": "^19.3.4",

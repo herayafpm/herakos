@@ -1,0 +1,139 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Uji E2E berjalan di atas data demo hasil `php artisan migrate:fresh --seed`.
+ * Jalankan: npm run test:e2e (lihat README untuk prasyarat lokal & CI).
+ */
+
+async function login(page: Page, email: string, password = 'password'): Promise<void> {
+    await page.goto('/masuk');
+    await page.locator('input[type=email]').fill(email);
+    await page.locator('input[type=password]').fill(password);
+    await Promise.all([
+        page.waitForURL((url) => !url.pathname.startsWith('/masuk')),
+        page.locator('button[type=submit]').click(),
+    ]);
+}
+
+test.describe('Website publik', () => {
+    test('beranda, katalog, dan detail properti tampil lengkap', async ({ page }) => {
+        await page.goto('/');
+
+        await expect(page).toHaveTitle(/Herakos/);
+        await expect(page.getByRole('heading', { name: /Temukan hunian nyaman/i })).toBeVisible();
+        await expect(page.locator('img[src="/images/logo/herakos-mark.svg"]').first()).toBeVisible();
+
+        // Foto properti unggulan benar-benar termuat dari /storage.
+        const imagesLoaded = await page.evaluate(() =>
+            Array.from(document.images)
+                .filter((image) => image.src.includes('/storage/'))
+                .every((image) => image.complete && image.naturalWidth > 0),
+        );
+        expect(imagesLoaded).toBe(true);
+
+        await page.getByRole('link', { name: 'Cari Properti', exact: true }).first().click();
+        await expect(page).toHaveURL(/\/properti$/);
+        await expect(page.getByRole('heading', { name: /Cari kos & kontrakan/i })).toBeVisible();
+        await expect(page.getByText('Kos Melati Jaya').first()).toBeVisible();
+
+        await page.goto('/properti/kos-melati-jaya');
+        await expect(page.locator('h1', { hasText: 'Kos Melati Jaya' })).toBeVisible();
+        await expect(page.locator('#unit')).toContainText('Kamar A3');
+        await expect(page.locator('#unit').getByRole('button', { name: /Booking unit ini/i }).first()).toBeVisible();
+        await expect(page.locator('a[href*="wa.me"]').first()).toBeVisible();
+    });
+
+    test('halaman booking publik menampilkan rincian DP dan QRIS dinamis', async ({ page }) => {
+        await login(page, 'owner@herakos.test');
+        await page.goto('/manage/booking');
+
+        const pendingCard = page.locator('article', { hasText: 'Menunggu pembayaran' }).first();
+        const guestUrl = await pendingCard.getByRole('link', { name: 'Halaman tamu' }).getAttribute('href');
+        expect(guestUrl).toContain('/booking/');
+
+        await page.goto(guestUrl!);
+
+        await expect(page.locator('body')).toContainText('Kode booking');
+        await expect(page.getByText('Bayar dengan QRIS')).toBeVisible();
+
+        const qr = page.getByAltText(/QRIS dinamis/).first();
+        await expect(qr).toBeVisible();
+        expect(await qr.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+
+        await expect(page.getByRole('heading', { name: 'Kirim bukti pembayaran DP' })).toBeAttached();
+        await expect(page.getByRole('button', { name: 'Batalkan booking' })).toBeAttached();
+    });
+});
+
+test.describe('Dashboard pengelola', () => {
+    test('owner dapat login, melihat dashboard, laporan, dan preview QRIS', async ({ page }) => {
+        await login(page, 'owner@herakos.test');
+
+        await expect(page).toHaveURL(/\/manage$/);
+        await expect(page.getByRole('heading', { name: /Halo, Rina Wijaya/i })).toBeVisible();
+        await expect(page.getByText('Total piutang', { exact: true })).toBeVisible();
+
+        await page.getByRole('link', { name: 'Laporan', exact: true }).click();
+        await expect(page).toHaveURL(/\/manage\/laporan/);
+        await expect(page.getByText('Laba-rugi kas', { exact: true }).first()).toBeVisible();
+        await expect(page.getByRole('link', { name: /^Ringkasan \(CSV\)$/ })).toBeVisible();
+        await expect(page.getByRole('link', { name: /^Pemasukan \(CSV\)$/ })).toBeVisible();
+
+        await page.goto('/manage/qris');
+        await expect(page.getByRole('heading', { name: 'QRIS Dinamis', exact: true, level: 1 })).toBeVisible();
+
+        const qrisCard = page.locator('article', { hasText: 'Kos Melati Jaya' }).first();
+        const previewResponse = page.waitForResponse(
+            (response) => response.url().includes('/preview') && response.request().method() === 'POST',
+        );
+        await qrisCard.getByRole('button', { name: /Preview/ }).click();
+
+        expect((await previewResponse).status()).toBe(200);
+        await expect(qrisCard.getByAltText(/QRIS dinamis/)).toBeVisible();
+    });
+
+    test('staf operasional dibatasi sesuai izin', async ({ page }) => {
+        await login(page, 'operasional@herakos.test');
+        await expect(page).toHaveURL(/\/manage$/);
+
+        const forbidden = await page.goto('/manage/tagihan');
+        expect(forbidden?.status()).toBe(403);
+
+        await page.goto('/manage/staf');
+        await expect(page).toHaveURL(/\/manage$/);
+    });
+});
+
+test.describe('Portal penghuni', () => {
+    test('penghuni dapat login dan membuka tagihan dengan QRIS serta transfer bank', async ({ page }) => {
+        await login(page, 'penghuni@herakos.test');
+
+        await expect(page).toHaveURL(/\/portal$/);
+        await expect(page.getByRole('heading', { name: /Halo, Budi Santoso/i })).toBeVisible();
+
+        await page.goto('/portal/tagihan/3');
+        await expect(page.getByRole('heading', { name: /Tagihan INV-/ })).toBeVisible();
+        await expect(page.getByText('Bayar dengan QRIS')).toBeVisible();
+        await expect(page.getByAltText(/QRIS dinamis/)).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Kirim bukti pembayaran' })).toBeVisible();
+        await expect(page.getByRole('button', { name: /Saya sudah bayar/i })).toBeVisible();
+
+        await page.goto('/portal/pembayaran');
+        await expect(page.getByRole('heading', { name: 'Riwayat Pembayaran' })).toBeVisible();
+    });
+});
+
+test.describe('Autentikasi', () => {
+    test('tautan lupa kata sandi dapat mengirim permintaan reset', async ({ page }) => {
+        await page.goto('/masuk');
+        await page.getByRole('link', { name: 'Lupa kata sandi?' }).click();
+
+        await expect(page).toHaveURL(/\/lupa-sandi$/);
+        await expect(page.getByRole('heading', { name: 'Lupa kata sandi?' })).toBeVisible();
+
+        await page.locator('input[type=email]').fill('owner@herakos.test');
+        await page.getByRole('button', { name: /Kirim tautan reset/i }).click();
+
+        await expect(page.getByText(/Jika email terdaftar dan aktif/i)).toBeVisible();
+    });
+});
