@@ -9,6 +9,11 @@ updates:
       php-dependencies:
         patterns:
           - "*"
+    ignore:
+      # endroid/qr-code 6.4+ mensyaratkan PHP ^8.5, sedangkan proyek & CI menargetkan PHP 8.4.
+      - dependency-name: "endroid/qr-code"
+        versions:
+          - ">=6.4"
 
   - package-ecosystem: npm
     directory: "/"
