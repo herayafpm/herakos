@@ -124,6 +124,7 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
 - Jenis: `kos`, `kontrakan`, `campuran`; nama, slug unik, deskripsi, alamat, kota, provinsi, kode pos, WhatsApp, titik peta (latitude/longitude), urutan tampil.
 - Foto cover + galeri (hingga 8 foto; JPG/PNG/WebP maks. 4 MB per file), fasilitas properti (many-to-many).
 - Publikasi (`is_published`) dan pengaturan booking per properti: `booking_enabled`, `booking_hold_minutes`, `dp_type` (`fixed`/`percent`), `dp_value`.
+- **Denda keterlambatan** per properti: `late_fee_type` (`none`/`fixed`/`percent`), `late_fee_value`, `late_fee_grace_days` (0–90). Form properti menampilkan bagian **Denda keterlambatan**; nilai persentase dibatasi 0–100%.
 - Hapus properti hanya owner. Edit properti dapat didelegasikan ke staf lewat izin `properties.update`; membuat/menghapus properti khusus owner.
 
 **Unit** (`units`):
@@ -144,7 +145,13 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
   - **Tolak**: status `rejected` + alasan, `end_date` tidak berubah, penghuni diberi tahu (email + in-app `booking`).
 - Kontrak tanpa `end_date` tidak dapat diperpanjang; pengajuan baru bisa dibuat setelah pengajuan sebelumnya diputuskan.
 
-> Tangkapan layar: [`08-properti.jpg`](screenshots/08-properti.jpg), [`10-tagihan.jpg`](screenshots/10-tagihan.jpg), [`28-portal-perpanjangan.jpg`](screenshots/28-portal-perpanjangan.jpg), [`29-manage-perpanjangan.jpg`](screenshots/29-manage-perpanjangan.jpg).
+### 6.2 Deposit & check-out
+- Setelah kontrak berstatus `ended` dan memiliki `deposit_amount > 0`, owner/staf dengan `tenancies.manage` dapat menekan **Selesaikan deposit** di detail kontrak (`POST /manage/kontrak/{tenancy}/deposit`).
+- Form meminta **potongan** (0 s.d. nilai deposit) dan catatan opsional; dana dikembalikan dihitung otomatis `deposit_amount - potongan`. Hasil disimpan di `deposit_deduction_amount`, `deposit_refund_amount`, `deposit_note`, `deposit_settled_at`, `deposit_settled_by`.
+- Validasi: kontrak masih aktif, deposit 0, potongan melebihi deposit, atau penyelesaian ganda ditolak dengan pesan jelas. Penyelesaian dicatat di audit log (`tenancy.deposit_settled`) dan penghuni menerima notifikasi email/in-app berisi rincian potongan & dana dikembalikan.
+- Detail kontrak menampilkan kartu **Deposit & check-out** (deposit awal, potongan, dana dikembalikan, catatan, waktu & petugas).
+
+> Tangkapan layar: [`08-properti.jpg`](screenshots/08-properti.jpg), [`10-tagihan.jpg`](screenshots/10-tagihan.jpg), [`28-portal-perpanjangan.jpg`](screenshots/28-portal-perpanjangan.jpg), [`29-manage-perpanjangan.jpg`](screenshots/29-manage-perpanjangan.jpg), [`37-kontrak-deposit.jpg`](screenshots/37-kontrak-deposit.jpg).
 
 ## 7. Tagihan & Pengingat
 
@@ -154,6 +161,10 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
 - Tagihan dapat dibatalkan (kecuali sudah ada pembayaran terverifikasi) dan tagihan belum bayar dapat dibatalkan saat kontrak diakhiri.
 - **Pengingat email** (`reminders:send` harian 08:00): H-3 sebelum jatuh tempo, pada hari jatuh tempo, dan setelah lewat jatuh tempo (diulang tiap 7 hari selama belum lunas). Penanda disimpan di kolom `reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at`.
 - **Pengingat WhatsApp manual**: tagihan belum lunas (unpaid/partial) dengan nomor telepon penghuni menampilkan tautan **Ingatkan via WhatsApp** di daftar & detail tagihan. Tautan `wa.me` berisi pesan siap kirim: nama penghuni, nomor tagihan, properti/unit, sisa tagihan, status jatuh tempo, dan arahan membayar lewat portal. Tidak ada pengiriman otomatis; staf menekan tautan dan mengirim dari WhatsApp pribadi.
+- **Denda keterlambatan otomatis** (`LateFeeService`, command `fees:apply` harian 01:30): untuk setiap properti ber-`late_fee_type` `fixed`/`percent`, tagihan `unpaid`/`partial` yang tanggal jatuh temponya **lewat lebih dari masa tenggang** (`due_date + grace_days < tanggal acuan`) dan belum pernah didenda (`late_fee_applied_at` kosong) dikenai denda satu kali. Denda tetap = `late_fee_value`; persentase = `late_fee_value% × nilai tagihan`. Nilai denda **ditambahkan ke `invoices.amount`** (total tagihan) dan dicatat di `late_fee_amount` + `late_fee_applied_at`, sehingga sisa tagihan, pembayaran, dan laporan otomatis mengikuti total baru. Sistem mencatat audit log (`invoice.late_fee_applied`) dan mengirim notifikasi email/in-app kategori `invoice` ke penghuni. Detail tagihan pengelola & portal menampilkan rincian **Biaya sewa + Denda keterlambatan = Total tagihan**; tagihan lunas/dibatalkan tidak didenda.
+- Command `php artisan fees:apply --date=YYYY-MM-DD` dapat dijalankan manual (idempoten; aman diulang).
+
+> Tangkapan layar: [`10-tagihan.jpg`](screenshots/10-tagihan.jpg), [`11-detail-tagihan.jpg`](screenshots/11-detail-tagihan.jpg), [`38-tagihan-denda.jpg`](screenshots/38-tagihan-denda.jpg).
 
 ## 8. Pengeluaran
 
@@ -202,8 +213,17 @@ Semua laporan mengikuti prinsip **berbasis kas** dan dibatasi pada properti yang
 - **Notifikasi**: penghuni menerima notifikasi in-app (lonceng di header) saat pembayaran diverifikasi/ditolak, tagihan baru terbit, pengingat, booking dikonversi, perpanjangan disetujui/ditolak, atau kontrak berakhir; dapat diaktifkan sebagai notifikasi browser/Web Push (lihat Bagian 15 & 16).
 - **Perpanjangan sewa**: menu **Perpanjangan** (`/portal/perpanjangan`) berisi kontrak aktif, formulir pengajuan perpanjangan, estimasi total, dan riwayat status pengajuan.
 - **Kuitansi**: tombol **Kuitansi** pada setiap pembayaran terverifikasi di riwayat pembayaran portal (`/portal/pembayaran/{payment}/kuitansi`).
+- **Lapor kerusakan**: menu **Lapor Kerusakan** (`/portal/laporan`) — penghuni memilih kontrak aktif, mengisi judul & deskripsi kerusakan, mengunggah foto opsional (JPG/PNG/WEBP maks. 4 MB), lalu memantau riwayat laporan beserta status (Baru/Diproses/Selesai/Ditolak), catatan pengelola, petugas, dan foto. Hanya kontrak & laporan milik penghuni yang dapat diakses.
+- **Pengumuman**: menu **Pengumuman** (`/portal/pengumuman`) menampilkan pengumuman properti yang terkait dengan kontrak penghuni; maksimal 3 pengumuman terbaru juga tampil sebagai kartu di dashboard portal.
 
-> Tangkapan layar: [`18-portal.jpg`](screenshots/18-portal.jpg), [`19-portal-tagihan.jpg`](screenshots/19-portal-tagihan.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg), [`21-portal-riwayat.jpg`](screenshots/21-portal-riwayat.jpg).
+> Tangkapan layar: [`18-portal.jpg`](screenshots/18-portal.jpg), [`19-portal-tagihan.jpg`](screenshots/19-portal-tagihan.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg), [`21-portal-riwayat.jpg`](screenshots/21-portal-riwayat.jpg), [`34-portal-lapor-kerusakan.jpg`](screenshots/34-portal-lapor-kerusakan.jpg), [`36-portal-pengumuman.jpg`](screenshots/36-portal-pengumuman.jpg).
+
+## 10A. Laporan Kerusakan & Pengumuman (Pengelola)
+
+- **Laporan Kerusakan** (`/manage/laporan-kerusakan`, izin `maintenance.manage`): ringkasan jumlah laporan Baru/Diproses/Selesai/Total, filter properti & status, daftar laporan dengan foto, serta modal **Tinjau** untuk mengubah status (`open`, `in_progress`, `resolved`, `rejected`) dan menulis catatan. Alasan wajib diisi bila laporan ditolak. Setiap perubahan status memberi tahu penghuni (email + in-app) dan dicatat di audit log (`maintenance.updated`). Saat laporan baru dikirim, owner/staf berizin menerima notifikasi in-app + Web Push kategori `general`.
+- **Pengumuman** (`/manage/pengumuman`, izin `tenants.manage`): form kirim pengumuman (properti, judul, isi maks. 2.000 karakter) + riwayat dengan tombol hapus. Saat dikirim, seluruh penghuni dengan kontrak **aktif** pada properti tersebut menerima notifikasi (email/in-app/Web Push kategori `general`), dan pengumuman langsung tampil di portal. Audit log mencatat `announcement.published` beserta jumlah penerima dan `announcement.deleted`.
+
+> Tangkapan layar: [`33-manage-laporan-kerusakan.jpg`](screenshots/33-manage-laporan-kerusakan.jpg), [`35-manage-pengumuman.jpg`](screenshots/35-manage-pengumuman.jpg).
 
 ## 11. Multi-Staf & Izin
 
@@ -219,6 +239,7 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
 | `bookings.manage` | Kelola booking & check-in | ✅ | ✅ | — |
 | `bookings.verify` | Verifikasi DP booking | ✅ | — | ✅ |
 | `inquiries.manage` | Kelola prospek | ✅ | ✅ | — |
+| `maintenance.manage` | Kelola laporan kerusakan | ✅ | ✅ | — |
 | `invoices.manage` | Kelola tagihan | ✅ | — | ✅ |
 | `payments.verify` | Verifikasi pembayaran | ✅ | — | ✅ |
 | `payments.record` | Catat pembayaran manual | ✅ | — | ✅ |
@@ -297,7 +318,7 @@ Setiap `notify_email()` untuk alamat email yang terdaftar sebagai pengguna juga 
 ### 15.3 Notifikasi browser & Web Push (VAPID)
 
 - **Mengaktifkan**: pengguna membuka lonceng → **Aktifkan notifikasi (termasuk saat app tertutup)** → memberi izin `Notification`. Bila VAPID dikonfigurasi (`webpush.vapid.public_key` + `private_key`, dibuat via `php artisan webpush:vapid --write`), browser berlangganan `PushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` dan langganan (`endpoint`, `keys.p256dh`, `keys.auth`, `content_encoding`) dikirim ke `POST /notifikasi/push/langganan` lalu disimpan di tabel `push_subscriptions` (unik per hash endpoint; bila browser yang sama login akun lain, langganan dipindahkan ke akun tersebut). Tombol **Matikan push** mengirim `DELETE` + `unsubscribe()`.
-- **Preferensi kategori**: di **Profil** pengguna dapat memilih kategori yang dikirim sebagai Web Push — **Booking & perpanjangan sewa**, **Pembayaran & verifikasi**, **Tagihan & pengingat**, **Pesan & prospek**, **Akun & keamanan** (disimpan di `users.notification_preferences`). Notifikasi in-app & email tetap tercatat; preferensi hanya membatasi pengiriman push (`User::wantsPushFor()`).
+- **Preferensi kategori**: di **Profil** pengguna dapat memilih kategori yang dikirim sebagai Web Push — **Booking & perpanjangan sewa**, **Pembayaran & verifikasi**, **Tagihan & pengingat**, **Pesan & prospek**, **Akun & keamanan**, **Pengumuman & informasi properti** (disimpan di `users.notification_preferences`). Notifikasi in-app & email tetap tercatat; preferensi hanya membatasi pengiriman push (`User::wantsPushFor()`).
 - **Kelola perangkat & uji push**: halaman `/notifikasi` menampilkan kartu **Notifikasi Web Push** berisi status konfigurasi VAPID, daftar perangkat berlangganan (User-Agent + waktu berlangganan, dapat dihapus — hanya milik sendiri), dan tombol **Kirim notifikasi uji** (rate limit 5/menit; membuat notifikasi in-app + push sinkron ke perangkat). Tombol nonaktif bila VAPID belum diatur atau belum ada perangkat.
 - **Pengiriman Web Push**: setiap `notify_database()` menyimpan notifikasi in-app lalu mendispatch job antrean **`SendWebPushNotification`** (`afterCommit`, `tries=1`) yang memanggil `WebPushService::sendToUser($user, $title, $body, $url, $category)` (library `minishlink/web-push ^11`, VAPID ES256 + enkripsi `aes128gcm`). Payload JSON `{title, body, url, icon, badge}` dikirim ke endpoint push browser (FCM/Mozilla/Apple/WNS) dengan TTL default 3600 detik; **berjalan walau PWA/aplikasi sedang tertutup**. Pada produksi dengan Cron `queue:work` tiap menit, push dapat tertunda maksimal ±1 menit; gunakan worker antrean berkelanjutan atau `QUEUE_CONNECTION=sync` untuk pengiriman instan. Service worker menerima event `push` dan menampilkan notifikasi sistem; klik notifikasi (event `notificationclick`) memfokuskan tab Herakos atau membuka URL terkait. Langganan yang kedaluwarsa (HTTP 404/410) dihapus otomatis; kegagalan lain dicatat ke log tanpa menggagalkan aksi pengguna. Timeout HTTP default 8 detik (`WEBPUSH_TIMEOUT`).
 - **Fallback tanpa VAPID**: bila kunci VAPID belum diisi, tombol berubah menjadi **Aktifkan notifikasi browser**; halaman melakukan polling `/notifikasi/terbaru` setiap **45 detik** dan menampilkan notifikasi sistem via `registration.showNotification` **selama aplikasi/PWA terbuka**. Bila push sudah aktif, polling tidak lagi menampilkan notifikasi ganda (notifikasi sistem ditangani service worker dari Web Push).
@@ -311,6 +332,7 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 | --- | --- | --- |
 | `bookings:expire` | `*/5 * * * *` | Hold booking kedaluwarsa → `expired` |
 | `invoices:generate` | `0 1 * * *` | Generate tagihan periode berikutnya |
+| `fees:apply` | `30 1 * * *` | Terapkan denda keterlambatan pada tagihan lewat jatuh tempo + tenggang |
 | `reminders:send` | `0 8 * * *` | Kirim pengingat tagihan |
 | `queue:work --stop-when-empty --tries=3` | tiap menit | Proses antrean email/notifikasi |
 
@@ -366,9 +388,9 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
 - Kompatibilitas QRIS dinamis bergantung pada penerbit/dompet — wajib diuji scan nyata sebelum dipakai produksi.
 
-**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, serta Dependabot & CodeQL.
+**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, Dependabot & CodeQL, manajemen deposit & refund check-out, denda keterlambatan otomatis, tiket maintenance dari portal, serta broadcast pengumuman per properti.
 
-**Belum tercakup (kandidat pengembangan berikutnya):** impor data awal (CSV/Excel), rekonsiliasi mutasi rekening/QRIS otomatis, manajemen deposit & refund check-out, denda keterlambatan & cicilan, tiket maintenance dari portal, broadcast pengumuman, 2FA/sesi perangkat, multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
+**Belum tercakup (kandidat pengembangan berikutnya):** impor data awal (CSV/Excel), rekonsiliasi mutasi rekening/QRIS otomatis, cicilan pembayaran, 2FA/sesi perangkat, multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
 
 **Ide pengembangan lanjutan:**
 - Preferensi notifikasi per pengguna (kategori mana yang dikirim push) dan penjadwalan jam tenang.

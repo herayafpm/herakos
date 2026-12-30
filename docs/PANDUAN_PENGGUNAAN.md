@@ -108,6 +108,7 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
    - centang **Aktifkan booking online** agar tombol booking tampil;
    - atur **Batas waktu pembayaran DP (menit)** (5–10.080, default 60);
    - pilih **Tipe DP**: nominal tetap (**fixed**) atau persentase (**percent**) dari sewa periode pertama, lalu isi nilainya.
+   - bagian **Denda keterlambatan** (opsional): pilih **Tanpa denda**, **Nominal tetap (Rp)**, atau **Persentase dari nilai sewa (%)**, isi nilainya dan **masa tenggang** (0–90 hari). Denda diterapkan otomatis oleh scheduler harian `fees:apply` (01:30) satu kali per tagihan yang melewati jatuh tempo + tenggang.
 5. Klik **Simpan & lanjut tambah unit** (saat membuat baru) atau **Simpan perubahan** (saat mengedit).
 6. Setelah tersimpan, buka tab **Unit** (menu Unit) untuk menambah kamar/rumah dan atur **Fasilitas properti** melalui halaman edit properti.
 
@@ -182,7 +183,7 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
 1. Buka **Tagihan** untuk melihat ringkasan total piutang, piutang terlambat, jumlah tagihan, serta daftar tagihan (cari/filter properti & status).
 2. Klik **Generate tagihan** untuk membuat tagihan periode berikutnya secara manual (aturan H-7 bulanan / H-30 tahunan; aman diulang).
 3. Buka detail tagihan (klik nomor tagihan) untuk:
-   - melihat rincian periode, jatuh tempo, sisa pembayaran, dan riwayat pembayaran;
+   - melihat rincian periode, jatuh tempo, sisa pembayaran, dan riwayat pembayaran; bila tagihan sudah dikenai denda, tampil rincian **Biaya sewa + Denda keterlambatan = Total tagihan** (total inilah yang menjadi dasar sisa pembayaran dan QRIS dinamis);
    - **Verifikasi/Tolak** pembayaran pending;
    - **Catat pembayaran** manual (nominal, metode tunai/transfer/QRIS, tanggal bayar, catatan, bukti opsional) — langsung tercatat terverifikasi;
    - **Ingatkan via WhatsApp** — membuka WhatsApp (`wa.me`) dengan pesan pengingat siap kirim berisi nama penghuni, nomor tagihan, properti/unit, sisa tagihan, dan status jatuh tempo (tersedia juga sebagai tautan di daftar tagihan, khusus tagihan belum lunas yang penghuninya punya nomor telepon);
@@ -248,6 +249,30 @@ Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata
 3. Klik **Setujui** untuk memperpanjang kontrak: tanggal berakhir kontrak diperpanjang, **satu tagihan untuk setiap periode baru dibuat otomatis**, dan penghuni menerima notifikasi. Sistem menolak persetujuan bila unit sudah dibooking/dikontrak pihak lain pada periode tersebut.
 4. Klik **Tolak** untuk menolak (boleh isi alasan) — tanggal berakhir kontrak tidak berubah dan penghuni menerima alasan penolakan.
 5. Tombol hanya tersedia bagi owner atau staf dengan izin `tenancies.manage` pada properti tersebut.
+
+### 3.15 Menyelesaikan deposit & check-out
+
+![Kartu deposit dan check-out di detail kontrak](screenshots/37-kontrak-deposit.jpg)
+
+1. Buka **Kontrak** → pilih kontrak yang sudah berakhir (**Akhiri kontrak** bila belum).
+2. Pada kartu **Deposit & check-out** di detail kontrak, klik **Selesaikan deposit**.
+3. Isi **Potongan deposit (Rp)** — 0 bila tidak ada potongan, atau nominal untuk tunggakan/kerusakan/pembersihan (tidak boleh melebihi deposit). Ringkasan **Dikembalikan** dihitung otomatis.
+4. Tambahkan **Catatan** (opsional) lalu klik **Selesaikan deposit**. Dana yang perlu dikembalikan ke penghuni tetap dilakukan manual (tunai/transfer); aplikasi mencatat rinciannya, mengirim notifikasi ke penghuni, dan menyimpan audit log.
+5. Deposit hanya dapat diselesaikan sekali dan hanya setelah kontrak berstatus berakhir.
+
+### 3.16 Menindaklanjuti laporan kerusakan & mengirim pengumuman
+
+![Daftar laporan kerusakan](screenshots/33-manage-laporan-kerusakan.jpg)
+
+**Laporan kerusakan** (menu **Laporan Kerusakan**, butuh izin `maintenance.manage` — preset Operasional/Admin Properti atau owner):
+1. Lihat ringkasan jumlah laporan Baru/Diproses/Selesai dan filter properti/status.
+2. Klik **Tinjau** pada laporan → pilih status (**Baru**, **Diproses**, **Selesai**, **Ditolak**) dan tulis catatan untuk penghuni. Alasan wajib diisi bila memilih **Ditolak**.
+3. Simpan; penghuni menerima notifikasi perubahan status beserta catatan pengelola.
+
+**Pengumuman** (menu **Pengumuman**, butuh izin `tenants.manage`):
+1. Pilih properti, tulis **Judul** dan **Isi pengumuman**, lalu klik **Kirim pengumuman**.
+2. Semua penghuni dengan kontrak aktif di properti tersebut langsung melihat pengumuman di portal dan menerima notifikasi (email, in-app, Web Push sesuai preferensi).
+3. Riwayat pengumuman tampil di kanan; klik ikon tempat sampah untuk menghapusnya dari portal.
 
 ---
 
@@ -329,6 +354,22 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 
 - Pada detail tagihan atau menu **Pembayaran**, setiap pembayaran berstatus **Terverifikasi** memiliki tombol/tautan **Kuitansi**.
 - Klik untuk membuka kuitansi PDF resmi (nomor kuitansi, nominal, terbilang, metode, tanggal bayar, dan verifikator). Simpan atau cetak sebagai bukti pembayaran.
+
+### 5.6 Melaporkan kerusakan
+
+![Form dan riwayat laporan kerusakan di portal](screenshots/34-portal-lapor-kerusakan.jpg)
+
+1. Buka menu **Lapor Kerusakan** (`/portal/laporan`).
+2. Pada **Buat laporan baru**, pilih unit/kontrak (bila lebih dari satu), isi **Judul** dan **Deskripsi kerusakan**, dan unggah **Foto** opsional (JPG/PNG/WEBP maks. 4 MB).
+3. Klik **Kirim laporan kerusakan**. Pengelola menerima notifikasi dan laporan tampil di **Riwayat laporan** dengan status **Baru**.
+4. Pantau status (**Diproses**, **Selesai**, atau **Ditolak**) beserta catatan pengelola dan petugas yang menangani. Anda juga menerima notifikasi saat status berubah.
+
+### 5.7 Membaca pengumuman
+
+![Daftar pengumuman di portal penghuni](screenshots/36-portal-pengumuman.jpg)
+
+- Buka menu **Pengumuman** (`/portal/pengumuman`) untuk melihat seluruh pengumuman dari pengelola properti Anda, atau lihat kartu **Pengumuman** di dashboard portal untuk 3 pengumuman terbaru.
+- Pengumuman baru juga dikirim sebagai notifikasi (email, lonceng in-app, dan Web Push bila kategori **Pengumuman & informasi properti** aktif di Profil).
 
 ---
 
@@ -420,6 +461,7 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 **Berkala (otomatis via scheduler)**
 - Hold booking kedaluwarsa (`bookings:expire` tiap 5 menit).
 - Generate tagihan periode berikutnya (`invoices:generate` harian 01:00).
+- Denda keterlambatan pada tagihan lewat jatuh tempo + masa tenggang (`fees:apply` harian 01:30).
 - Pengingat tagihan H-3, H, dan overdue (`reminders:send` harian 08:00).
 - Antrean email diproses (`queue:work --stop-when-empty` tiap menit).
 
@@ -461,3 +503,7 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | Kuitansi tidak muncul untuk suatu pembayaran | Kuitansi hanya tersedia untuk pembayaran berstatus **Terverifikasi** (bukan pending/ditolak). Pastikan pembayaran sudah diverifikasi di menu Pembayaran. |
 | Notifikasi uji tidak bisa diklik / perangkat tidak tampil | Pastikan tombol **Aktifkan notifikasi** di lonceng sudah dijalankan di perangkat tersebut dan VAPID sudah dikonfigurasi server. Hapus perangkat lama yang tidak terpakai lalu aktifkan ulang. |
 | Informasi hukum / persetujuan data | Tautan **Kebijakan Privasi** dan **Syarat & Ketentuan** tersedia di footer website dan pada form pertanyaan/booking. |
+| Denda keterlambatan tidak muncul di tagihan | Pastikan properti memiliki **Jenis denda** selain "Tanpa denda", tagihan belum lunas/dibatalkan, dan tanggal sudah melewati jatuh tempo + masa tenggang. Jalankan `php artisan fees:apply` atau tunggu scheduler 01:30. Denda hanya dikenakan sekali per tagihan. |
+| Tombol "Selesaikan deposit" tidak tampil | Kontrak harus sudah berakhir, memiliki deposit > 0, belum diselesaikan, dan Anda memiliki izin `tenancies.manage` pada properti tersebut. |
+| Laporan kerusakan / pengumuman tidak terlihat oleh staf | Pastikan staf memiliki izin `maintenance.manage` (laporan kerusakan) atau `tenants.manage` (pengumuman) pada properti terkait. |
+| Penghuni tidak menerima pengumuman | Pengumuman hanya dikirim ke penghuni dengan kontrak **aktif** di properti yang dipilih; periksa email penghuni dan status kontrak. |

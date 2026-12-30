@@ -4,6 +4,26 @@ Semua perubahan penting pada Herakos dicatat di berkas ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek ini menggunakan [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.3.0] - 2026-12-30
+
+Rilis yang melengkapi siklus check-out & perawatan properti: penyelesaian deposit, denda keterlambatan otomatis, laporan kerusakan dari portal, dan pengumuman per properti.
+
+### Ditambahkan
+
+- **Penyelesaian deposit & check-out**: migrasi `2026_12_30_000016_add_deposit_settlement_to_tenancies_table` (kolom `deposit_deduction_amount`, `deposit_refund_amount`, `deposit_note`, `deposit_settled_at`, `deposit_settled_by`), `BillingService::settleDeposit()` (transaksi terkunci, validasi kontrak harus berakhir, deposit > 0, potongan 0 s.d. deposit, tidak bisa ganda), rute `POST /manage/kontrak/{tenancy}/deposit`, kartu **Deposit & check-out** + modal di detail kontrak, audit log `tenancy.deposit_settled`, dan notifikasi email/in-app ke penghuni. Test `DepositSettlementTest` (6 test).
+- **Denda keterlambatan otomatis**: migrasi `2026_12_30_000017_add_late_fee_fields_to_properties_and_invoices_table` (`properties.late_fee_type/late_fee_value/late_fee_grace_days`, `invoices.late_fee_amount/late_fee_applied_at`); konfigurasi **Denda keterlambatan** di form properti (tanpa denda / nominal tetap / persentase 0–100%, masa tenggang 0–90 hari); `LateFeeService` + command `fees:apply` (terjadwal harian 01:30) menerapkan denda **sekali** setelah jatuh tempo + tenggang, menambah total tagihan, mencatat audit log, dan memberi tahu penghuni; rincian biaya sewa + denda tampil di detail tagihan pengelola & portal. Test `LateFeeTest` (7 test).
+- **Laporan kerusakan dari portal**: migrasi `2026_12_30_000018_create_maintenance_tickets_table`, model `MaintenanceTicket` (status `open`, `in_progress`, `resolved`, `rejected`), izin baru `maintenance.manage` (preset Operasional & Admin Properti), halaman penghuni `/portal/laporan` (form judul/deskripsi/foto opsional + riwayat), halaman pengelola `/manage/laporan-kerusakan` (ringkasan, filter, modal **Tinjau**; alasan wajib bila ditolak), notifikasi ke staf saat laporan baru & ke penghuni saat status berubah, audit log. Test `MaintenanceTicketTest` (4 test).
+- **Pengumuman per properti**: migrasi `2026_12_30_000019_create_announcements_table`, model `Announcement`, halaman pengelola `/manage/pengumuman` (kirim + riwayat + hapus) dan portal `/portal/pengumuman` + kartu 3 pengumuman terbaru di dashboard portal; notifikasi ke seluruh penghuni dengan kontrak aktif di properti tersebut (kategori `general`), audit log. Test `AnnouncementTest` (3 test).
+- **Kategori push baru** `general` (**Pengumuman & informasi properti**) di Profil; dipakai untuk pengumuman, laporan kerusakan, dan perubahan statusnya.
+- **Data demo**: properti Kos Melati Jaya & Griya Asri Kontrakan kini memiliki pengaturan denda; seeder menambahkan kontrak berakhir milik Rizky Maulana (deposit belum diselesaikan), 2 laporan kerusakan contoh, dan 2 pengumuman contoh.
+- **Screenshot baru** (total 40 berkas): `33-manage-laporan-kerusakan`, `34-portal-lapor-kerusakan`, `35-manage-pengumuman`, `36-portal-pengumuman`, `37-kontrak-deposit`, `38-tagihan-denda`, serta pembaruan `18-portal`.
+
+### Diubah
+
+- Total test menjadi **151 test PHPUnit (1.597 assertion)**; E2E Playwright tetap 9 skenario dan kini memeriksa halaman laporan kerusakan, pengumuman, serta portalnya.
+- `Invoice::baseAmount()`/`hasLateFee()` dan `Property::hasLateFee()`/`lateFeeLabel()` ditambahkan; `PortalController@dashboard` menyertakan `announcements`; `PortalController@payments`/invoice controller menyertakan field denda.
+- README, `docs/FITUR.md`, `docs/PANDUAN_PENGGUNAAN.md`, dan `docs/DEPLOY_CPANEL.md` diperbarui untuk fitur v1.3.0 dan command `fees:apply`.
+
 ## [1.2.0] - 2026-12-30
 
 Rilis yang menambahkan perpanjangan sewa online, kuitansi PDF, preferensi & manajemen perangkat notifikasi, halaman legal, halaman error kustom, tema email, dan penguatan kualitas.

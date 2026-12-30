@@ -191,6 +191,7 @@ Scheduler di `routes/console.php` (timezone aplikasi `Asia/Jakarta`) akan menjal
 |---|---|---|
 | `bookings:expire` | tiap 5 menit | Hold `pending_payment` lewat waktu → `expired` |
 | `invoices:generate` | harian 01:00 | Generate tagihan periode berikutnya (idempoten, H-7/H-30) |
+| `fees:apply` | harian 01:30 | Terapkan denda keterlambatan sekali pada tagihan lewat jatuh tempo + masa tenggang |
 | `reminders:send` | harian 08:00 | Email pengingat H-3, H, dan overdue (overdue diulang tiap 7 hari) |
 | `queue:work --stop-when-empty --tries=3` | tiap menit | Memproses antrean email/notifikasi (`queue_connection=database`) |
 
@@ -201,10 +202,11 @@ php artisan schedule:list
 # uji manual
 php artisan bookings:expire
 php artisan invoices:generate
+php artisan fees:apply
 php artisan reminders:send
 ```
 
-Catatan: `reminders:send` membutuhkan tabel `invoices.reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at` (sudah ada di migrasi `add_reminder_columns_to_invoices_table`). Pengiriman email memakai `notify_email()` yang menelan error dan mencatatnya ke log sehingga kegagalan SMTP tidak menggagalkan scheduler.
+Catatan: `reminders:send` membutuhkan tabel `invoices.reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at` (sudah ada di migrasi `add_reminder_columns_to_invoices_table`). `fees:apply` membutuhkan kolom denda pada `properties`/`invoices` dan tabel `maintenance_tickets`, `announcements`, serta kolom penyelesaian deposit pada `tenancies` (migrasi `2026_12_30_000016`–`000019`; jalankan `php artisan migrate --force` saat upgrade). Pengiriman email memakai `notify_email()` yang menelan error dan mencatatnya ke log sehingga kegagalan SMTP tidak menggagalkan scheduler.
 
 ## 8. Batas Upload & PHP
 
