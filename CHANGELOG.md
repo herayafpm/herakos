@@ -4,6 +4,30 @@ Semua perubahan penting pada Herakos dicatat di berkas ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek ini menggunakan [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.2.0] - 2026-12-30
+
+Rilis yang menambahkan perpanjangan sewa online, kuitansi PDF, preferensi & manajemen perangkat notifikasi, halaman legal, halaman error kustom, tema email, dan penguatan kualitas.
+
+### Ditambahkan
+
+- **Perpanjangan sewa online**: halaman portal `/portal/perpanjangan` (menu **Perpanjangan**) untuk mengajukan perpanjangan 1–24 siklus; pengelola menyetujui/menolak di kartu **Pengajuan perpanjangan sewa** pada menu Kontrak (`/manage/kontrak`). Persetujuan memperpanjang `end_date`, membuat tagihan setiap periode baru, memeriksa bentrok unit terhadap booking/kontrak lain, dan mengirim notifikasi; penolakan menyertakan alasan. Tabel `tenancy_renewals`, model `TenancyRenewal`, service `RenewalService`, controller manager & tenant. Test `RenewalTest` (6 test).
+- **Kuitansi pembayaran PDF**: `ReceiptService` + `resources/views/receipts/pdf.blade.php` + `PaymentReceiptController`; rute `GET /manage/pembayaran/{payment}/kuitansi` dan `GET /portal/pembayaran/{payment}/kuitansi` (hanya pembayaran `verified`, akses dibatasi pemilik/pengelola properti). Nomor `KW-YYYYMMDD-#####`, nominal, **terbilang rupiah** (helper `terbilang()`), tombol **Kuitansi** di detail tagihan manager, detail tagihan portal, dan riwayat pembayaran portal. Test `PaymentReceiptTest` (5 test).
+- **Preferensi notifikasi push**: kolom `users.notification_preferences` (JSON) + kategori di **Profil** (Booking & perpanjangan sewa, Pembayaran & verifikasi, Tagihan & pengingat, Pesan & prospek, Akun & keamanan); preferensi hanya membatasi Web Push, notifikasi in-app & email tetap tercatat. `PUT /profil/notifikasi`.
+- **Kelola perangkat & notifikasi uji**: kartu **Notifikasi Web Push** di `/notifikasi` (status VAPID, daftar perangkat + hapus milik sendiri via `DELETE /notifikasi/push/perangkat/{device}`, tombol **Kirim notifikasi uji** via `POST /notifikasi/push/uji` rate limit 5/menit). Shared props notifikasi kini memuat kategori & konfigurasi push.
+- **Web Push via antrean**: job `SendWebPushNotification` (`afterCommit`, satu percobaan) dipanggil dari `notify_database()`; `notify_email()`/`notify_staff()`/`notify_database()` menerima parameter kategori; `WebPushService::sendToUser()` menghormati preferensi kategori pengguna. Test `NotificationPreferencesTest` (6 test).
+- **Halaman legal**: `/kebijakan-privasi` & `/syarat-ketentuan` (Blade, tertaut di footer serta teks persetujuan form pertanyaan & modal booking).
+- **Halaman error kustom**: 403/404/419/429/500/503 bergaya Herakos (`resources/views/errors/*`).
+- **Peta Google Maps embed** di detail properti bila latitude/longitude tersedia.
+- **Tema email bermerek Herakos**: `resources/views/mail/herakos.css` (tombol/aksen emerald, latar `#f0fdfa`) + konfigurasi `mail.markdown.theme = herakos`.
+- **CI & keamanan rantai pasok**: `.github/dependabot.yml` (Composer, npm, GitHub Actions) dan workflow **CodeQL** (JavaScript/TypeScript, `security-extended`).
+- **Test CRUD manager**: `ManagerCrudTest` (6 test) untuk properti, unit, penghuni, staf & penugasan/undangan, pengaturan situs & rekening, serta prospek. Total **131 test PHPUnit (1.422 assertion)** & **9 E2E Playwright**.
+- Screenshot baru: perpanjangan portal & pengelola, preferensi notifikasi di profil, halaman notifikasi dengan kartu Web Push, kebijakan privasi, dan halaman 404 (total 34 berkas di `docs/screenshots/`).
+
+### Diperbaiki
+
+- Header dashboard/portal kini menampilkan label **Notifikasi** pada halaman `/notifikasi` (sebelumnya fallback ke "Profil").
+- Data `payments` portal (`PortalController@payments`) kini menyertakan field `status` sehingga tautan kuitansi dapat ditampilkan hanya untuk pembayaran terverifikasi.
+
 ## [1.1.0] - 2026-12-30
 
 Rilis yang menambahkan notifikasi in-app & Web Push, PWA lengkap, dan perbaikan tampilan mobile.

@@ -32,6 +32,11 @@ Dirender server dengan Blade + Tailwind CSS + Alpine.js sehingga ramah mesin pen
 
 **WhatsApp:** hanya tautan `wa.me` (helper `wa_link()` menormalkan `08xx`/`8xx`/`62xx` → `62xx`). Tidak ada API/gateway WhatsApp; tombol membuka chat dengan template pesan yang sudah terisi.
 
+- **Halaman legal:** `/kebijakan-privasi` dan `/syarat-ketentuan` (ditautkan di footer serta teks persetujuan pada form minat & modal booking) menjelaskan data yang dikumpulkan, penyimpanan, hak penghuni, aturan booking/DP/pembayaran, perpanjangan, dan pembatalan.
+- **Peta & kontak:** tombol **Tanya via WhatsApp**, tombol **Lihat peta**, serta **embed Google Maps** (`https://www.google.com/maps?q=lat,lng&output=embed`, `loading="lazy"`) di sidebar detail properti bila koordinat diisi.
+- **Halaman error kustom:** 403, 404, 419, 429, 500, 503 bergaya Herakos (logo, tautan beranda & masuk) melalui `resources/views/errors/*`.
+- **Tema email:** notifikasi email memakai tema markdown kustom `resources/views/mail/herakos.css` (tombol & aksen emerald `#047857`/`#059669`, latar `#f0fdfa`, header/footer nama situs).
+
 > Tangkapan layar: [`01-beranda.jpg`](screenshots/01-beranda.jpg), [`02-cari-properti.jpg`](screenshots/02-cari-properti.jpg), [`03-detail-properti.jpg`](screenshots/03-detail-properti.jpg), [`03b-detail-unit.jpg`](screenshots/03b-detail-unit.jpg), [`05-masuk.jpg`](screenshots/05-masuk.jpg), [`05b-lupa-sandi.jpg`](screenshots/05b-lupa-sandi.jpg), [`06-beranda-mobile.jpg`](screenshots/06-beranda-mobile.jpg).
 
 ## 3. Booking Online dengan DP
@@ -107,6 +112,10 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
 - `paid_amount` tagihan = total pembayaran `verified` yang terhubung ke invoice. Verifikasi/pending pembayaran booking yang sedang `waiting_verification` otomatis mengubah status booking.
 - Pembayaran yang ditolak menampilkan alasan penolakan di portal/halaman booking; pengguna dapat mengunggah bukti baru.
 
+### 4.5 Kuitansi pembayaran (PDF)
+- Setiap pembayaran berstatus `verified` dapat diunduh kuitansinya sebagai PDF (Dompdf) melalui `GET /manage/pembayaran/{payment}/kuitansi` (owner/staf dengan akses properti) atau `GET /portal/pembayaran/{payment}/kuitansi` (penghuni pemilik tagihan). Pembayaran `pending`/`ditolak` → 404.
+- Nomor kuitansi `KW-YYYYMMDD-#####`, memuat nama pembayar, properti & unit, nomor tagihan/booking, periode, metode, tanggal bayar, verifikator, nominal, dan **terbilang rupiah** (`terbilang()`), serta keterangan sah tanpa tanda tangan basah. Tombol **Kuitansi** tersedia di riwayat pembayaran (detail tagihan manager, detail tagihan portal, dan riwayat pembayaran portal).
+
 > Tangkapan layar: [`12-pembayaran.jpg`](screenshots/12-pembayaran.jpg), [`11-detail-tagihan.jpg`](screenshots/11-detail-tagihan.jpg), [`15-qris.jpg`](screenshots/15-qris.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg).
 
 ## 5. Properti & Unit
@@ -128,7 +137,14 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
 - **Kontrak** (`tenancies`): properti, unit, penghuni, tanggal mulai, tanggal akhir (opsional), siklus & harga sewa, deposit, status (`active`, `ended`, `cancelled`), catatan, `booking_id` bila berasal dari booking.
 - Mengakhiri kontrak: `end_date` = hari ini, `ended_at` diisi, status → `ended`, dan tagihan belum dibayar yang periodenya dimulai **setelah hari ini** dibatalkan otomatis.
 
-> Tangkapan layar: [`08-properti.jpg`](screenshots/08-properti.jpg), [`10-tagihan.jpg`](screenshots/10-tagihan.jpg).
+### 6.1 Perpanjangan sewa online
+- Penghuni membuka `/portal/perpanjangan` → memilih kontrak aktif (yang memiliki `end_date`) dan durasi **1–24 siklus** (bulan/tahun sesuai kontrak) + catatan → `POST /portal/perpanjangan`. Sistem menghitung periode baru (mulai sehari setelah `end_date`) dan total estimasi, memeriksa **bentrok unit** terhadap booking/kontrak lain (`assertUnitAvailable`), serta memastikan tidak ada pengajuan `pending` ganda. Pengajuan disimpan di `tenancy_renewals` dan notifikasi dikirim ke owner/staf dengan `tenancies.manage`.
+- Owner/staf berizin melihat kartu **Pengajuan perpanjangan sewa** di menu Kontrak (`/manage/kontrak`) dan dapat **Setujui** atau **Tolak** (dengan alasan):
+  - **Setujui** (transaksi terkunci): memeriksa ulang bentrok unit, memperpanjang `tenancies.end_date`, membuat **satu tagihan per periode baru** via `BillingService::createInvoiceForPeriod` (due date = awal periode), mencatat audit log, dan memberi tahu penghuni (email + in-app `invoice`).
+  - **Tolak**: status `rejected` + alasan, `end_date` tidak berubah, penghuni diberi tahu (email + in-app `booking`).
+- Kontrak tanpa `end_date` tidak dapat diperpanjang; pengajuan baru bisa dibuat setelah pengajuan sebelumnya diputuskan.
+
+> Tangkapan layar: [`08-properti.jpg`](screenshots/08-properti.jpg), [`10-tagihan.jpg`](screenshots/10-tagihan.jpg), [`28-portal-perpanjangan.jpg`](screenshots/28-portal-perpanjangan.jpg), [`29-manage-perpanjangan.jpg`](screenshots/29-manage-perpanjangan.jpg).
 
 ## 7. Tagihan & Pengingat
 
@@ -183,7 +199,9 @@ Semua laporan mengikuti prinsip **berbasis kas** dan dibatasi pada properti yang
 - **Pembayaran**: seluruh riwayat pembayaran beserta status, tanggal kirim/verifikasi, dan alasan penolakan.
 - Hanya data milik penghuni yang bersangkutan (berdasarkan `tenants.user_id`) yang dapat diakses.
 
-- **Notifikasi**: penghuni menerima notifikasi in-app (lonceng di header) saat pembayaran diverifikasi/ditolak, tagihan baru terbit, pengingat, booking dikonversi, atau kontrak berakhir; dapat diaktifkan sebagai notifikasi browser (lihat Bagian 15 & 16).
+- **Notifikasi**: penghuni menerima notifikasi in-app (lonceng di header) saat pembayaran diverifikasi/ditolak, tagihan baru terbit, pengingat, booking dikonversi, perpanjangan disetujui/ditolak, atau kontrak berakhir; dapat diaktifkan sebagai notifikasi browser/Web Push (lihat Bagian 15 & 16).
+- **Perpanjangan sewa**: menu **Perpanjangan** (`/portal/perpanjangan`) berisi kontrak aktif, formulir pengajuan perpanjangan, estimasi total, dan riwayat status pengajuan.
+- **Kuitansi**: tombol **Kuitansi** pada setiap pembayaran terverifikasi di riwayat pembayaran portal (`/portal/pembayaran/{payment}/kuitansi`).
 
 > Tangkapan layar: [`18-portal.jpg`](screenshots/18-portal.jpg), [`19-portal-tagihan.jpg`](screenshots/19-portal-tagihan.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg), [`21-portal-riwayat.jpg`](screenshots/21-portal-riwayat.jpg).
 
@@ -279,7 +297,9 @@ Setiap `notify_email()` untuk alamat email yang terdaftar sebagai pengguna juga 
 ### 15.3 Notifikasi browser & Web Push (VAPID)
 
 - **Mengaktifkan**: pengguna membuka lonceng → **Aktifkan notifikasi (termasuk saat app tertutup)** → memberi izin `Notification`. Bila VAPID dikonfigurasi (`webpush.vapid.public_key` + `private_key`, dibuat via `php artisan webpush:vapid --write`), browser berlangganan `PushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` dan langganan (`endpoint`, `keys.p256dh`, `keys.auth`, `content_encoding`) dikirim ke `POST /notifikasi/push/langganan` lalu disimpan di tabel `push_subscriptions` (unik per hash endpoint; bila browser yang sama login akun lain, langganan dipindahkan ke akun tersebut). Tombol **Matikan push** mengirim `DELETE` + `unsubscribe()`.
-- **Pengiriman Web Push**: setiap `notify_database()` memanggil `WebPushService::sendToUser()` (library `minishlink/web-push ^11`, VAPID ES256 + enkripsi `aes128gcm`). Payload JSON `{title, body, url, icon, badge}` dikirim ke endpoint push browser (FCM/Mozilla/Apple/WNS) dengan TTL default 3600 detik; **berjalan walau PWA/aplikasi sedang tertutup**. Service worker menerima event `push` dan menampilkan notifikasi sistem; klik notifikasi (event `notificationclick`) memfokuskan tab Herakos atau membuka URL terkait. Langganan yang kedaluwarsa (HTTP 404/410) dihapus otomatis; kegagalan lain dicatat ke log tanpa menggagalkan aksi pengguna. Timeout HTTP default 8 detik (`WEBPUSH_TIMEOUT`).
+- **Preferensi kategori**: di **Profil** pengguna dapat memilih kategori yang dikirim sebagai Web Push — **Booking & perpanjangan sewa**, **Pembayaran & verifikasi**, **Tagihan & pengingat**, **Pesan & prospek**, **Akun & keamanan** (disimpan di `users.notification_preferences`). Notifikasi in-app & email tetap tercatat; preferensi hanya membatasi pengiriman push (`User::wantsPushFor()`).
+- **Kelola perangkat & uji push**: halaman `/notifikasi` menampilkan kartu **Notifikasi Web Push** berisi status konfigurasi VAPID, daftar perangkat berlangganan (User-Agent + waktu berlangganan, dapat dihapus — hanya milik sendiri), dan tombol **Kirim notifikasi uji** (rate limit 5/menit; membuat notifikasi in-app + push sinkron ke perangkat). Tombol nonaktif bila VAPID belum diatur atau belum ada perangkat.
+- **Pengiriman Web Push**: setiap `notify_database()` menyimpan notifikasi in-app lalu mendispatch job antrean **`SendWebPushNotification`** (`afterCommit`, `tries=1`) yang memanggil `WebPushService::sendToUser($user, $title, $body, $url, $category)` (library `minishlink/web-push ^11`, VAPID ES256 + enkripsi `aes128gcm`). Payload JSON `{title, body, url, icon, badge}` dikirim ke endpoint push browser (FCM/Mozilla/Apple/WNS) dengan TTL default 3600 detik; **berjalan walau PWA/aplikasi sedang tertutup**. Pada produksi dengan Cron `queue:work` tiap menit, push dapat tertunda maksimal ±1 menit; gunakan worker antrean berkelanjutan atau `QUEUE_CONNECTION=sync` untuk pengiriman instan. Service worker menerima event `push` dan menampilkan notifikasi sistem; klik notifikasi (event `notificationclick`) memfokuskan tab Herakos atau membuka URL terkait. Langganan yang kedaluwarsa (HTTP 404/410) dihapus otomatis; kegagalan lain dicatat ke log tanpa menggagalkan aksi pengguna. Timeout HTTP default 8 detik (`WEBPUSH_TIMEOUT`).
 - **Fallback tanpa VAPID**: bila kunci VAPID belum diisi, tombol berubah menjadi **Aktifkan notifikasi browser**; halaman melakukan polling `/notifikasi/terbaru` setiap **45 detik** dan menampilkan notifikasi sistem via `registration.showNotification` **selama aplikasi/PWA terbuka**. Bila push sudah aktif, polling tidak lagi menampilkan notifikasi ganda (notifikasi sistem ditangani service worker dari Web Push).
 - Semua fitur ini membutuhkan **HTTPS** (atau `localhost`/`127.0.0.1` saat pengembangan) dan browser yang mendukung Service Worker + Push API (Chrome/Edge/Firefox/Android; di iOS 16.4+ hanya untuk PWA yang sudah ditambahkan ke Layar Utama).
 
@@ -317,7 +337,7 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - **Tombol "Pasang aplikasi"** muncul otomatis saat browser mengirim `beforeinstallprompt` (Alpine `pwaInstall` di website publik; hook `useInstallPrompt()` di header dashboard/portal). Di iOS/iPadOS, instalasi dilakukan manual lewat Safari → **Bagikan → Tambah ke Layar Utama**.
 - Service worker, notifikasi browser & Web Push membutuhkan **HTTPS** (atau `localhost`/`127.0.0.1` saat pengembangan). Saat memperbarui `offline.html`/ikon/manifest, naikkan konstanta `VERSION` di `public/sw.js` agar cache lama dibersihkan.
 
-> Tangkapan layar: [`22-notifikasi.jpg`](screenshots/22-notifikasi.jpg), [`23-halaman-notifikasi.jpg`](screenshots/23-halaman-notifikasi.jpg), [`27-offline.jpg`](screenshots/27-offline.jpg).
+> Tangkapan layar: [`22-notifikasi.jpg`](screenshots/22-notifikasi.jpg), [`23-halaman-notifikasi.jpg`](screenshots/23-halaman-notifikasi.jpg), [`27-offline.jpg`](screenshots/27-offline.jpg), [`30-profil-preferensi.jpg`](screenshots/30-profil-preferensi.jpg), [`31-kebijakan-privasi.jpg`](screenshots/31-kebijakan-privasi.jpg), [`32-halaman-404.jpg`](screenshots/32-halaman-404.jpg).
 
 ## 17. Keamanan
 
@@ -346,7 +366,9 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
 - Kompatibilitas QRIS dinamis bergantung pada penerbit/dompet — wajib diuji scan nyata sebelum dipakai produksi.
 
-**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, dan code splitting halaman Inertia.
+**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, serta Dependabot & CodeQL.
+
+**Belum tercakup (kandidat pengembangan berikutnya):** impor data awal (CSV/Excel), rekonsiliasi mutasi rekening/QRIS otomatis, manajemen deposit & refund check-out, denda keterlambatan & cicilan, tiket maintenance dari portal, broadcast pengumuman, 2FA/sesi perangkat, multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
 
 **Ide pengembangan lanjutan:**
 - Preferensi notifikasi per pengguna (kategori mana yang dikirim push) dan penjadwalan jam tenang.

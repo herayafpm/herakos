@@ -219,6 +219,13 @@ memory_limit = 256M
 
 Bukti pembayaran maksimal **5 MB** (jpg, jpeg, png, pdf), foto properti juga dibatasi di validasi aplikasi. Zona waktu diatur di `config/app.php` (`Asia/Jakarta`), tidak perlu mengubah `date.timezone` PHP.
 
+### Web Push & Antrean
+
+- Sejak v1.1.0, notifikasi Web Push dikirim lewat antrean (`jobs` — job `SendWebPushNotification`) agar request pengguna tidak menunggu layanan push browser.
+- Cron `queue:work --stop-when-empty --tries=3` di tabel atas sudah memproses antrean ini setiap menit. Dengan Cron, push dapat tertunda maksimal ±1 menit.
+- Bila menginginkan pengiriman instan, gunakan `QUEUE_CONNECTION=sync` di `.env` (push dikirim saat request, tanpa antrean) atau jalankan worker antrean berkelanjutan (mis. Supervisor di VPS). Jangan lupa `php artisan queue:restart` setelah deploy perubahan kode yang memengaruhi job.
+- Notifikasi in-app & email tetap real-time tanpa menunggu antrean.
+
 ## 9. Update / Rilis Berikutnya
 
 1. Build aset di lokal: `npm run build`.

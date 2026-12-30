@@ -67,6 +67,10 @@ Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, 
    - Jika VAPID belum dikonfigurasi, tombol menjadi **Aktifkan notifikasi browser**; notifikasi sistem hanya muncul selama aplikasi terbuka (dicek tiap ±45 detik).
    - Klik notifikasi untuk membuka halaman terkait. Di iPhone/iPad, Web Push hanya berfungsi bila Herakos sudah dipasang ke Layar Utama (iOS 16.4+).
 6. Notifikasi in-app tetap tersimpan meskipun Anda tidak mengaktifkan notifikasi browser/push. Notifikasi hanya terlihat oleh akun yang bersangkutan.
+7. **Preferensi kategori push**: buka **Profil** → bagian **Preferensi notifikasi push** → centang kategori yang ingin dikirim sebagai push (Booking & perpanjangan sewa, Pembayaran & verifikasi, Tagihan & pengingat, Pesan & prospek, Akun & keamanan) → **Simpan preferensi**. Notifikasi in-app & email tetap tercatat meski push kategori dimatikan.
+8. **Perangkat & uji push**: buka **Lihat semua notifikasi** (`/notifikasi`) → kartu **Notifikasi Web Push** menampilkan perangkat yang berlangganan (bisa dihapus) dan tombol **Kirim notifikasi uji** untuk memastikan notifikasi masuk ke perangkat Anda.
+
+> Tangkapan layar preferensi: [`30-profil-preferensi.jpg`](screenshots/30-profil-preferensi.jpg).
 
 ### 2.3 Memasang aplikasi Herakos (PWA) & mode offline
 
@@ -233,7 +237,17 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
 
 ### 3.13 Profil & keamanan akun
 
-Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata sandi (minimal 8 karakter, masukkan kata sandi saat ini). Gunakan kata sandi kuat dan jangan bagikan akun owner.
+Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata sandi (minimal 8 karakter, masukkan kata sandi saat ini). Gunakan kata sandi kuat dan jangan bagikan akun owner. Di halaman yang sama tersedia **Preferensi notifikasi push** per kategori.
+
+### 3.14 Meninjau pengajuan perpanjangan sewa
+
+![Pengajuan perpanjangan sewa di menu Kontrak](screenshots/29-manage-perpanjangan.jpg)
+
+1. Buka menu **Kontrak**. Bila ada pengajuan perpanjangan yang menunggu, kartu kuning **Pengajuan perpanjangan sewa** tampil di atas daftar kontrak (juga muncul notifikasi di lonceng).
+2. Periksa nama penghuni, properti · unit, tanggal berakhir saat ini, usulan periode baru, durasi, total sewa, dan catatan penghuni.
+3. Klik **Setujui** untuk memperpanjang kontrak: tanggal berakhir kontrak diperpanjang, **satu tagihan untuk setiap periode baru dibuat otomatis**, dan penghuni menerima notifikasi. Sistem menolak persetujuan bila unit sudah dibooking/dikontrak pihak lain pada periode tersebut.
+4. Klik **Tolak** untuk menolak (boleh isi alasan) — tanggal berakhir kontrak tidak berubah dan penghuni menerima alasan penolakan.
+5. Tombol hanya tersedia bagi owner atau staf dengan izin `tenancies.manage` pada properti tersebut.
 
 ---
 
@@ -300,6 +314,21 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 ![Riwayat pembayaran](screenshots/21-portal-riwayat.jpg)
 
 > Hanya bayar ke QRIS/rekening resmi yang tercantum di halaman ini. Bila ada tautan yang mencurigakan, hubungi pengelola terlebih dahulu.
+
+### 5.4 Mengajukan perpanjangan sewa
+
+![Perpanjangan sewa di portal penghuni](screenshots/28-portal-perpanjangan.jpg)
+
+1. Buka menu **Perpanjangan** di sidebar portal (`/portal/perpanjangan`).
+2. Pada kartu **Kontrak aktif**, periksa periode dan biaya sewa. Bila tanggal berakhir belum ditentukan atau masih ada pengajuan yang menunggu, formulir tidak ditampilkan.
+3. Pada **Ajukan perpanjangan**, pilih kontrak (bila lebih dari satu), isi durasi **1–24 siklus** (bulan/tahun sesuai kontrak), catatan opsional, lalu periksa **estimasi total sewa** → klik **Kirim pengajuan perpanjangan**.
+4. Pengajuan berstatus **Menunggu keputusan** dan muncul di **Riwayat pengajuan**. Pengelola akan meninjau pengajuan Anda.
+5. Setelah disetujui, kontrak diperpanjang dan tagihan periode baru muncul di menu **Tagihan**; bila ditolak, alasan pengelola tampil di riwayat dan Anda dapat mengajukan kembali.
+
+### 5.5 Mengunduh kuitansi pembayaran
+
+- Pada detail tagihan atau menu **Pembayaran**, setiap pembayaran berstatus **Terverifikasi** memiliki tombol/tautan **Kuitansi**.
+- Klik untuk membuka kuitansi PDF resmi (nomor kuitansi, nominal, terbilang, metode, tanggal bayar, dan verifikator). Simpan atau cetak sebagai bukti pembayaran.
 
 ---
 
@@ -427,3 +456,8 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | Notifikasi push tidak masuk saat aplikasi/PWA tertutup | Pastikan status di dropdown lonceng adalah **"Notifikasi browser & push aktif"**, izin notifikasi browser/PWA di sistem operasi tidak diblokir, situs diakses via HTTPS, dan perangkat terhubung internet. Di iPhone/iPad, pasang PWA ke Layar Utama terlebih dahulu. Bila tetap gagal, admin memeriksa `storage/logs/laravel.log` (kegagalan layanan push dicatat) dan pastikan server bisa mengakses HTTPS ke layanan push browser. |
 | Muncul halaman "Anda sedang offline" padahal internet normal | Muat ulang halaman; pastikan `public/sw.js` dan `public/offline.html` terunggah di server. Jika baru memperbarui halaman offline/ikon, naikkan `VERSION` di `public/sw.js`. |
 | Tampilan mobile terasa melebar / tabel terpotong | Tabel lebar dapat digeser horizontal di dalam kartunya. Jika seluruh halaman melebar, lakukan hard refresh (Ctrl+F5) agar aset CSS terbaru termuat, lalu laporkan bila masih terjadi. |
+| Pengajuan perpanjangan tidak bisa dikirim | Kontrak harus berstatus aktif dan memiliki tanggal berakhir; kontrak tanpa tanggal akhir tidak memerlukan perpanjangan. Pastikan juga tidak ada pengajuan lain yang masih menunggu keputusan. |
+| Tombol Setujui perpanjangan gagal / muncul pesan bentrok | Unit sudah dibooking atau dikontrak pihak lain pada periode perpanjangan. Tolak pengajuan atau selesaikan bentrok jadwal terlebih dahulu. |
+| Kuitansi tidak muncul untuk suatu pembayaran | Kuitansi hanya tersedia untuk pembayaran berstatus **Terverifikasi** (bukan pending/ditolak). Pastikan pembayaran sudah diverifikasi di menu Pembayaran. |
+| Notifikasi uji tidak bisa diklik / perangkat tidak tampil | Pastikan tombol **Aktifkan notifikasi** di lonceng sudah dijalankan di perangkat tersebut dan VAPID sudah dikonfigurasi server. Hapus perangkat lama yang tidak terpakai lalu aktifkan ulang. |
+| Informasi hukum / persetujuan data | Tautan **Kebijakan Privasi** dan **Syarat & Ketentuan** tersedia di footer website dan pada form pertanyaan/booking. |
