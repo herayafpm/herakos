@@ -252,7 +252,6 @@ docs/
   FITUR.md                   Dokumentasi fitur & aturan bisnis
   PANDUAN_PENGGUNAAN.md      Panduan pemakaian per peran
   DEPLOY_CPANEL.md           Panduan deploy shared hosting cPanel + checklist go-live
-  RENCANA.md                 Rencana, status, dan catatan sesi pengembangan
   screenshots/               Tangkapan layar aplikasi (data demo)
 public/
   images/logo/               Logo Herakos (mark, lockup, OG image)
@@ -268,7 +267,6 @@ CONTRIBUTING.md              Panduan kontribusi
 | [`docs/FITUR.md`](docs/FITUR.md) | Detail fitur, alur status, aturan bisnis, matriks izin, keamanan, dan batasan |
 | [`docs/PANDUAN_PENGGUNAAN.md`](docs/PANDUAN_PENGGUNAAN.md) | Panduan langkah demi langkah untuk owner, staf, penghuni, dan pengunjung |
 | [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) | Deploy shared hosting cPanel: PHP, MySQL, Cron, queue, storage, backup, checklist go-live |
-| [`docs/RENCANA.md`](docs/RENCANA.md) | Rencana proyek, skema database, catatan implementasi & riwayat sesi |
 | [`docs/screenshots/`](docs/screenshots) | Tangkapan layar seluruh halaman utama |
 | [`CHANGELOG.md`](CHANGELOG.md) | Catatan perubahan per rilis (mulai v1.0.0) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Panduan kontribusi & standar kode |

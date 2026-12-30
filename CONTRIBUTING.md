@@ -53,7 +53,6 @@ Terima kasih telah tertarik berkontribusi! Proyek ini terbuka untuk perbaikan bu
 
 - Dokumentasi pengguna & fitur: `docs/FITUR.md`, `docs/PANDUAN_PENGGUNAAN.md`.
 - Panduan deploy: `docs/DEPLOY_CPANEL.md`.
-- Catatan pengembangan & rencana: `docs/RENCANA.md`.
 - Riwayat perubahan: `CHANGELOG.md` (tambahkan entri di bagian `[Unreleased]` untuk perubahan baru).
 - Bila mengubah tampilan utama, perbarui tangkapan layar terkait di `docs/screenshots/` (ambil dari data demo, tanpa data pribadi).
 

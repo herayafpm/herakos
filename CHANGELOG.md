@@ -24,7 +24,7 @@ Rilis publik pertama **Herakos** — aplikasi manajemen kos & kontrakan multi-pr
 - **Pengeluaran & laporan berbasis kas**: kategori pengeluaran, laporan pemasukan, pengeluaran, laba-rugi kas, arus kas bulanan, pemasukan per metode, piutang & umur tunggakan, hunian, booking, audit staf; ekspor **CSV, Excel (.xlsx), dan PDF** serta tampilan cetak.
 - **Portal penghuni**: ringkasan kontrak & tagihan, detail tagihan dengan QRIS/transfer, unggah bukti pembayaran, riwayat pembayaran.
 - **Autentikasi**: login/logout, undangan aktivasi akun (7 hari), profil, dan **reset kata sandi mandiri** melalui tautan email (berlaku 60 menit, sekali pakai).
-- **Dokumentasi open source**: `README.md` bergaya open source, `docs/FITUR.md`, `docs/PANDUAN_PENGGUNAAN.md`, `docs/DEPLOY_CPANEL.md`, `docs/RENCANA.md`, `CONTRIBUTING.md`, 22+ tangkapan layar di `docs/screenshots/`, issue/PR template, dan CI GitHub Actions.
+- **Dokumentasi open source**: `README.md` bergaya open source, `docs/FITUR.md`, `docs/PANDUAN_PENGGUNAAN.md`, `docs/DEPLOY_CPANEL.md`, `CONTRIBUTING.md`, 23 tangkapan layar di `docs/screenshots/`, issue/PR template, dan CI GitHub Actions.
 - **Pengujian**: 93 test PHPUnit (1.013+ assertion), 6 skenario E2E Playwright, type-check TypeScript, dan Laravel Pint.
 
 ### Diperbaiki
