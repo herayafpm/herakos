@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Invoice extends Model
+{
+    use HasFactory;
+
+    public const STATUS_UNPAID = 'unpaid';
+
+    public const STATUS_PARTIAL = 'partial';
+
+    public const STATUS_PAID = 'paid';
+
+    public const STATUS_CANCELLED = 'cancelled';
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'property_id',
+        'tenancy_id',
+        'invoice_number',
+        'period_start',
+        'period_end',
+        'due_date',
+        'amount',
+        'status',
+        'notes',
+        'reminder_h3_at',
+        'reminder_due_at',
+        'reminder_overdue_at',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'period_start' => 'date',
+            'period_end' => 'date',
+            'due_date' => 'date',
+            'amount' => 'decimal:2',
+            'reminder_h3_at' => 'datetime',
+            'reminder_due_at' => 'datetime',
+            'reminder_overdue_at' => 'datetime',
+        ];
+    }
+
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
+    }
+
+    public function tenancy(): BelongsTo
+    {
+        return $this->belongsTo(Tenancy::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->latest();
+    }
+
+    public function paidAmount(): float
+    {
+        if ($this->relationLoaded('payments')) {
+            return (float) $this->payments->where('status', Payment::STATUS_VERIFIED)->sum('amount');
+        }
+
+        return (float) $this->payments()->where('status', Payment::STATUS_VERIFIED)->sum('amount');
+    }
+
+    public function remainingAmount(): float
+    {
+        if ($this->status === self::STATUS_CANCELLED) {
+            return 0.0;
+        }
+
+        return (float) max(0, (float) $this->amount - $this->paidAmount());
+    }
+
+    public function hasPendingPayment(): bool
+    {
+        if ($this->relationLoaded('payments')) {
+            return $this->payments->contains('status', Payment::STATUS_PENDING);
+        }
+
+        return $this->payments()->where('status', Payment::STATUS_PENDING)->exists();
+    }
+
+    public function isOverdue(): bool
+    {
+        return in_array($this->status, [self::STATUS_UNPAID, self::STATUS_PARTIAL], true)
+            && $this->due_date->lt(today());
+    }
+
+    public function recalculateStatus(): void
+    {
+        if ($this->status === self::STATUS_CANCELLED) {
+            return;
+        }
+
+        $paid = (float) $this->payments()->where('status', Payment::STATUS_VERIFIED)->sum('amount');
+        $amount = (float) $this->amount;
+
+        $status = match (true) {
+            $paid >= $amount - 0.0001 => self::STATUS_PAID,
+            $paid > 0 => self::STATUS_PARTIAL,
+            default => self::STATUS_UNPAID,
+        };
+
+        $this->forceFill(['status' => $status])->saveQuietly();
+    }
+
+    public function statusLabel(): string
+    {
+        if ($this->isOverdue()) {
+            return 'Terlambat';
+        }
+
+        return match ($this->status) {
+            self::STATUS_UNPAID => 'Belum bayar',
+            self::STATUS_PARTIAL => 'Sebagian',
+            self::STATUS_PAID => 'Lunas',
+            self::STATUS_CANCELLED => 'Dibatalkan',
+            default => ucfirst((string) $this->status),
+        };
+    }
+
+    public function statusColor(): string
+    {
+        if ($this->isOverdue()) {
+            return 'rose';
+        }
+
+        return match ($this->status) {
+            self::STATUS_UNPAID => 'amber',
+            self::STATUS_PARTIAL => 'sky',
+            self::STATUS_PAID => 'emerald',
+            default => 'slate',
+        };
+    }
+
+    public function overdueBucket(): string
+    {
+        if (! $this->isOverdue()) {
+            return 'Berjalan';
+        }
+
+        $days = (int) $this->due_date->diffInDays(today());
+
+        return match (true) {
+            $days <= 30 => '1–30 hari',
+            $days <= 60 => '31–60 hari',
+            default => '> 60 hari',
+        };
+    }
+}

@@ -1,0 +1,111 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.{ts,tsx,js}';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        @apply bg-slate-50 text-slate-800 antialiased;
+    }
+}
+
+@layer components {
+    .hk-card {
+        @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm;
+    }
+
+    .hk-label {
+        @apply mb-1.5 block text-sm font-medium text-slate-700;
+    }
+
+    .hk-input {
+        @apply block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:bg-slate-50;
+    }
+
+    .hk-input-sm {
+        @apply rounded-lg px-3 py-1.5 text-xs;
+    }
+
+    .hk-btn {
+        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-60;
+    }
+
+    .hk-btn-primary {
+        @apply bg-emerald-600 text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700;
+    }
+
+    .hk-btn-secondary {
+        @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+    }
+
+    .hk-btn-danger {
+        @apply bg-rose-600 text-white hover:bg-rose-700;
+    }
+
+    .hk-btn-ghost {
+        @apply text-slate-600 hover:bg-slate-100;
+    }
+
+    .hk-btn-sm {
+        @apply rounded-lg px-3 py-1.5 text-xs;
+    }
+
+    .hk-th {
+        @apply px-4 py-3 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
+    }
+
+    .hk-td {
+        @apply px-4 py-3 align-top text-sm text-slate-700;
+    }
+
+    .hk-link {
+        @apply font-medium text-emerald-700 hover:text-emerald-800 hover:underline;
+    }
+
+    .hk-menu-item {
+        @apply flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900;
+    }
+
+    .hk-menu-item-active {
+        @apply bg-emerald-50 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-700;
+    }
+
+    .hk-prose {
+        @apply text-[15px] leading-7 text-slate-600;
+    }
+
+    .hk-prose p + p {
+        @apply mt-3;
+    }
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+@media print {
+    .no-print {
+        display: none !important;
+    }
+
+    body {
+        background: #fff !important;
+    }
+
+    .print-full {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+    }
+}
