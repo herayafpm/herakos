@@ -6,7 +6,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan pr
 
 ## [Unreleased]
 
-_(Belum ada perubahan setelah v1.0.0.)_
+### Ditambahkan
+
+- **Notifikasi in-app**: lonceng dengan badge belum dibaca di header dashboard & portal, dropdown notifikasi terbaru, halaman `/notifikasi` (paginasi), tandai satu/semua dibaca, tautan langsung ke data terkait, polling `/notifikasi/terbaru` tiap 45 detik. Notifikasi otomatis untuk booking baru, bukti DP/pembayaran menunggu verifikasi, pesan/prospek baru (sesuai izin per properti), serta hasil verifikasi/penolakan, tagihan baru, kontrak berakhir, undangan, dan reset kata sandi.
+- **Notifikasi browser (PWA)**: tombol **Aktifkan notifikasi browser** (Notification API), tampil via service worker (`showNotification`) dengan `notificationclick` untuk membuka halaman terkait.
+- **PWA lengkap**: service worker `/sw.js` (precache halaman offline + cache aset statis, stale-while-revalidate foto `/storage/`, network-first navigasi dengan fallback `/offline.html`, tidak meng-cache halaman terautentikasi/Inertia), halaman `/offline.html`, manifest diperkaya (`id`, `display_override`, shortcut, screenshot wide 1280×720 & narrow 720×1280), tombol **Pasang aplikasi** (`beforeinstallprompt`) di website publik dan dashboard/portal.
+- **Pengujian**: `NotificationCenterTest` (4 test), validasi PWA di `PublicSiteTest`, dan 3 skenario E2E baru (`tests/e2e/mobile-pwa-notifications.spec.ts`: mobile tanpa overflow di publik/owner/portal, PWA service worker + offline, notifikasi dari pesan publik). Total 98 test PHPUnit (1.102 assertion) & 9 E2E Playwright.
+- Screenshot baru: notifikasi, halaman notifikasi, mobile dashboard/tagihan/portal, halaman offline (total 29 berkas di `docs/screenshots/`).
+
+### Diperbaiki
+
+- **Overflow horizontal di mobile**: baris booking/pembayaran terbaru di dashboard kini memakai `min-w-0 flex-1`, kartu laporan (`Rincian pemasukan/pengeluaran`) dan kolom dashboard/portal memakai `min-w-0` sehingga layout viewport tidak melebar di ponsel (390px).
+- Tombol menu mobile di dashboard/portal diberi `aria-label="Buka menu navigasi"`.
 
 ## [1.0.0] - 2026-12-30
 

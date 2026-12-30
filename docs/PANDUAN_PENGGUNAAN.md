@@ -49,6 +49,36 @@ Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, 
 5. Anda diarahkan ke halaman masuk dengan pesan berhasil; masuk memakai kata sandi baru.
 6. Jika tautan sudah kedaluwarsa/dipakai, halaman akan menampilkan **Tautan reset tidak valid** — klik **Minta tautan baru**. Akun staf/penghuni yang **belum aktif** tidak dapat direset; minta owner mengirim ulang undangan aktivasi.
 
+### 2.2 Notifikasi (lonceng in-app & notifikasi browser)
+
+![Notifikasi in-app di dashboard](screenshots/22-notifikasi.jpg)
+
+1. Setelah masuk, **ikon lonceng** di kanan atas header (dashboard maupun portal) menampilkan **badge merah** berisi jumlah notifikasi yang belum dibaca.
+2. Klik lonceng untuk membuka daftar notifikasi terbaru. Setiap item menampilkan judul, ringkasan, dan waktu; klik item untuk menandai sudah dibaca sekaligus membuka halaman terkait (mis. booking, pembayaran, prospek, atau tagihan).
+3. Gunakan **Tandai semua dibaca** untuk membersihkan badge sekaligus, atau **Lihat semua notifikasi** untuk membuka halaman `/notifikasi` (daftar lengkap dengan paginasi).
+
+![Halaman daftar notifikasi](screenshots/23-halaman-notifikasi.jpg)
+
+4. **Notifikasi apa saja yang muncul?**
+   - Owner/staf: booking baru masuk, bukti DP booking menunggu verifikasi, bukti pembayaran tagihan menunggu verifikasi (sesuai izin), dan pesan/prospek baru dari website.
+   - Penghuni/tamu terdaftar: pembayaran diverifikasi/ditolak, tagihan baru, pengingat tagihan, booking terkonfirmasi menjadi kontrak, kontrak berakhir.
+5. **Aktifkan notifikasi browser** (opsional, perlu HTTPS/localhost): buka lonceng → klik **Aktifkan notifikasi browser** → pilih **Izinkan** pada dialog browser. Saat ada notifikasi baru (dicek tiap ±45 detik selama aplikasi terbuka), browser menampilkan notifikasi sistem; klik notifikasi tersebut untuk membuka halaman terkait. Jika sudah aktif, dropdown menampilkan "Notifikasi browser aktif".
+6. Notifikasi in-app tetap tersimpan meskipun Anda tidak mengaktifkan notifikasi browser. Notifikasi hanya terlihat oleh akun yang bersangkutan.
+
+### 2.3 Memasang aplikasi Herakos (PWA) & mode offline
+
+Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS (Safari), lalu dibuka tanpa address bar seperti aplikasi biasa.
+
+1. **Android/desktop (Chrome/Edge):** buka website Herakos → klik tombol **Pasang aplikasi** di header (muncul bila browser mengizinkan) → konfirmasi **Install/Pasang**. Di dashboard/portal, tombol **Pasang aplikasi** juga muncul di header saat tersedia.
+2. **iOS/iPadOS (Safari):** buka website → tombol **Bagikan** → **Tambah ke Layar Utama** → **Tambah**.
+3. Setelah terpasang, ikon **Herakos** muncul di layar utama; pintasan (shortcut) **Cari Properti** dan **Masuk** tersedia saat menekan lama ikon aplikasi.
+4. **Saat offline** (tidak ada internet), membuka halaman akan menampilkan layar **"Anda sedang offline"** dengan tombol **Coba lagi**. Halaman publik yang asetnya sudah tersimpan dapat dibuka kembali; halaman dashboard, tagihan, dan pembayaran membutuhkan koneksi karena datanya tidak di-cache demi keamanan.
+5. Jika tombol **Pasang aplikasi** tidak muncul: pastikan situs diakses lewat **HTTPS** (atau `localhost` saat pengembangan), gunakan Chrome/Edge terbaru, dan belum pernah memasang aplikasi; di iPhone gunakan langkah Safari di atas.
+
+| Dashboard di ponsel | Halaman offline PWA |
+| --- | --- |
+| <img src="screenshots/24-mobile-dashboard.jpg" alt="Dashboard Herakos di ponsel" width="260"> | <img src="screenshots/27-offline.jpg" alt="Halaman offline Herakos" width="260"> |
+
 ---
 
 ## 3. Panduan Owner
@@ -346,6 +376,7 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 ## 8. Rutinitas Operasional
 
 **Harian**
+- Periksa **lonceng notifikasi** di header (dan halaman `/notifikasi`) untuk booking baru, bukti pembayaran/DP menunggu verifikasi, serta pesan prospek baru.
 - Periksa dashboard: pembayaran menunggu verifikasi & booking menunggu verifikasi DP.
 - Verifikasi/tolak bukti pembayaran setelah dicek ke mutasi rekening/riwayat QRIS.
 - Catat pengeluaran yang terjadi hari ini.
@@ -386,3 +417,8 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | Laporan tidak menampilkan angka keuangan | Akun staf membutuhkan izin `reports.finance` (preset Keuangan/Admin Properti); staf Operasional hanya melihat laporan dasar. |
 | Foto properti tidak tampil setelah pindah host | Jalankan `php artisan storage:link` dan pastikan `APP_URL` sesuai domain. |
 | Tagihan tidak bertambah otomatis | Pastikan Cron `php artisan schedule:run` berjalan tiap menit di server, atau klik **Generate tagihan** manual. |
+| Notifikasi tidak muncul padahal ada booking/pembayaran baru | Notifikasi in-app hanya dikirim ke pengguna dengan izin terkait pada properti (owner selalu mendapat). Cek badge lonceng; bila perlu refresh halaman atau buka `/notifikasi`. |
+| Tombol "Pasang aplikasi" tidak terlihat | Tombol hanya muncul saat browser mengirim `beforeinstallprompt` (Chrome/Edge, HTTPS/localhost) dan aplikasi belum terpasang. Di iOS gunakan Safari → Bagikan → Tambah ke Layar Utama. |
+| Notifikasi browser tidak muncul | Pastikan **Aktifkan notifikasi browser** sudah diklik dan izin situs di browser = Allow, situs diakses via HTTPS/localhost, dan aplikasi sedang terbuka di tab/PWA. Notifikasi browser memakai polling ±45 detik. |
+| Muncul halaman "Anda sedang offline" padahal internet normal | Muat ulang halaman; pastikan `public/sw.js` dan `public/offline.html` terunggah di server. Jika baru memperbarui halaman offline/ikon, naikkan `VERSION` di `public/sw.js`. |
+| Tampilan mobile terasa melebar / tabel terpotong | Tabel lebar dapat digeser horizontal di dalam kartunya. Jika seluruh halaman melebar, lakukan hard refresh (Ctrl+F5) agar aset CSS terbaru termuat, lalu laporkan bila masih terjadi. |

@@ -247,6 +247,7 @@ Centang semuanya sebelum mengumumkan situs ke pelanggan:
 - [ ] **Uji alur utama**: undangan staf & penghuni, reset kata sandi via SMTP, booking publik → unggah bukti DP → verifikasi → check-in → tagihan pertama → portal penghuni membayar → verifikasi → laporan kas.
 - [ ] **Ekspor laporan** CSV/XLSX/PDF berhasil dari server (cek `storage/logs/laravel.log` bila gagal).
 - [ ] **HTTPS + redirect** aktif, `robots.txt` dan `sitemap.xml` mengarah ke domain produksi.
+- [ ] **PWA**: `public/sw.js`, `public/offline.html`, `public/site.webmanifest`, `public/icons/`, dan `public/images/pwa/` terunggah; buka situs via HTTPS → pasang aplikasi dari browser → aktifkan notifikasi browser → uji halaman offline. Saat memperbarui `offline.html`/ikon/manifest, naikkan `VERSION` di `public/sw.js`.
 - [ ] **Backup** database MySQL + `storage/app` + `.env` terjadwal, dan tes restore sekali.
 
 ## 12. Troubleshooting Cepat
@@ -265,3 +266,5 @@ Centang semuanya sebelum mengumumkan situs ke pelanggan:
 | Ekspor Excel (.xlsx) gagal | Ekstensi `zip` tidak aktif | Aktifkan ekstensi `zip` di MultiPHP lalu restart PHP-FPM |
 | Email reset kata sandi tidak masuk | SMTP belum benar / masuk folder spam / `MAIL_MAILER=log` | Periksa konfigurasi SMTP di `.env` & log; di lokal tautan reset ada di `storage/logs/laravel.log` |
 | `dompdf/dompdf` tidak ditemukan setelah update | `vendor/` lama belum diperbarui | Jalankan `composer install --no-dev --optimize-autoloader` lalu `php artisan optimize:clear` |
+| PWA tidak bisa dipasang / service worker tidak terdaftar | Situs diakses via HTTP biasa, atau `public/sw.js` belum terunggah | Pastikan HTTPS aktif (AutoSSL), unggah `sw.js`, `offline.html`, `site.webmanifest`, `icons/`, `images/pwa/`, lalu hard refresh |
+| Notifikasi browser tidak muncul | Izin notifikasi belum diberikan, atau PWA/tab tidak sedang terbuka | Klik **Aktifkan notifikasi browser** di dropdown lonceng, izinkan di pengaturan situs browser. Notifikasi browser hanya berjalan saat aplikasi terbuka (polling 45 detik) |

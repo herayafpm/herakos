@@ -183,6 +183,8 @@ Semua laporan mengikuti prinsip **berbasis kas** dan dibatasi pada properti yang
 - **Pembayaran**: seluruh riwayat pembayaran beserta status, tanggal kirim/verifikasi, dan alasan penolakan.
 - Hanya data milik penghuni yang bersangkutan (berdasarkan `tenants.user_id`) yang dapat diakses.
 
+- **Notifikasi**: penghuni menerima notifikasi in-app (lonceng di header) saat pembayaran diverifikasi/ditolak, tagihan baru terbit, pengingat, booking dikonversi, atau kontrak berakhir; dapat diaktifkan sebagai notifikasi browser (lihat Bagian 15 & 16).
+
 > Tangkapan layar: [`18-portal.jpg`](screenshots/18-portal.jpg), [`19-portal-tagihan.jpg`](screenshots/19-portal-tagihan.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg), [`21-portal-riwayat.jpg`](screenshots/21-portal-riwayat.jpg).
 
 ## 11. Multi-Staf & Izin
@@ -237,7 +239,9 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
   - email dikirim lewat `notify_email()`; di lokal dengan `MAIL_MAILER=log` tautan tercatat di `storage/logs/laravel.log`, di produksi gunakan SMTP.
 - **Profil** (`/profil`): ubah nama, email, nomor telepon, dan kata sandi (memasukkan kata sandi saat ini).
 
-## 15. Notifikasi & Scheduler
+## 15. Notifikasi, Browser & Scheduler
+
+### 15.1 Notifikasi email
 
 | Kejadian | Penerima | Keterangan |
 | --- | --- | --- |
@@ -254,6 +258,31 @@ Pembuatan booking baru tidak mengirim email (tamu langsung melihat halaman statu
 
 Email dikirim lewat `notify_email()` (Laravel Notification `AppMailNotification`) dan kegagalan pengiriman dicatat ke log tanpa menggagalkan proses. Di lokal `MAIL_MAILER=log`.
 
+### 15.2 Notifikasi in-app
+
+Setiap `notify_email()` untuk alamat email yang terdaftar sebagai pengguna juga menyimpan **notifikasi in-app** ke tabel `notifications` (Laravel database notification `AppDatabaseNotification` dengan `title`, `body`, dan `url` path relatif). Notifikasi operasional untuk tim pengelola dikirim lewat `notify_staff()` sesuai izin pada properti:
+
+| Kejadian | Penerima (notifikasi in-app) | Tautan |
+| --- | --- | --- |
+| Booking baru dibuat (hold) | Owner + staf dengan `bookings.view` pada properti | `/manage/booking` |
+| Tamu mengirim bukti DP booking | Owner + staf dengan `bookings.verify` / `payments.verify` | `/manage/booking` |
+| Penghuni mengirim bukti pembayaran tagihan | Owner + staf dengan `payments.verify` | `/manage/pembayaran` |
+| Pesan/prospek baru dari website publik | Owner + staf dengan `inquiries.manage` | `/manage/prospek` |
+| Pembayaran/booking diverifikasi atau ditolak, tagihan baru, kontrak berakhir, undangan, reset kata sandi | Pengguna terkait (penghuni/staf/owner) | Sesuai aksi |
+
+- **Lonceng notifikasi** di header dashboard & portal menampilkan badge jumlah belum dibaca; dropdown memuat maksimal 8 notifikasi terbaru, tombol **Tandai semua dibaca**, tautan **Lihat semua notifikasi** (`/notifikasi`, paginasi 20 per halaman), serta tombol **Aktifkan notifikasi browser**.
+- Shared prop Inertia `notifications` (`unread_count` + `items` 8 terbaru) dikirim untuk pengguna terautentikasi. Endpoint: `GET /notifikasi/terbaru` (JSON polling), `POST /notifikasi/{id}/baca`, `POST /notifikasi/baca-semua`. Pengguna hanya dapat membaca/menandai notifikasinya sendiri (ID milik pengguna lain → 404).
+- Klik item menandai notifikasi dibaca lalu mengarahkan ke `url` terkait; URL absolut dari `route()` dinormalkan menjadi path relatif (`app_relative_url()`).
+
+> Tangkapan layar: [`07-dashboard.jpg`](screenshots/07-dashboard.jpg) (dashboard), [`22-notifikasi.jpg`](screenshots/22-notifikasi.jpg) (dropdown notifikasi), [`23-halaman-notifikasi.jpg`](screenshots/23-halaman-notifikasi.jpg) (halaman notifikasi).
+
+### 15.3 Notifikasi browser (PWA)
+
+- Setelah pengguna menekan **Aktifkan notifikasi browser** dan memberi izin (`Notification.permission === 'granted'`), halaman melakukan polling `/notifikasi/terbaru` setiap **45 detik**. Notifikasi baru ditampilkan sebagai notifikasi sistem melalui service worker (`registration.showNotification`) dengan ikon aplikasi; klik notifikasi akan memfokuskan tab Herakos atau membuka URL terkait (`notificationclick` di `sw.js`).
+- Notifikasi browser muncul **selama aplikasi/PWA terbuka** (belum memakai Web Push/VAPID untuk aplikasi tertutup) dan hanya untuk tab yang sedang login. Di HTTPS/localhost fitur ini aktif; di HTTP biasa browser tidak mengizinkan service worker/Notification API.
+
+### 15.4 Scheduler
+
 Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 
 | Command | Jadwal | Fungsi |
@@ -263,8 +292,33 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 | `reminders:send` | `0 8 * * *` | Kirim pengingat tagihan |
 | `queue:work --stop-when-empty --tries=3` | tiap menit | Proses antrean email/notifikasi |
 
-## 16. Keamanan
+## 16. Tampilan Mobile & PWA
 
+### 16.1 Tampilan mobile
+- Seluruh halaman publik, autentikasi, dashboard pengelola, dan portal penghuni responsif hingga lebar **390px** (dan lebih kecil): navigasi samping berubah menjadi **drawer** dengan tombol menu berlabel, kartu statistik bertumpuk, filter/form membungkus otomatis, modal dapat digulir, dan tabel lebar berada dalam kontainer scroll horizontal (`overflow-x-auto`) tanpa membuat halaman melebar.
+- Grid dua kolom memakai `min-w-0` pada anak grid agar tabel/angka panjang tidak memaksa lebar halaman; baris daftar memakai `min-w-0 flex-1` + `truncate` sehingga badge nominal/status tidak terdorong keluar layar.
+- Diverifikasi otomatis lewat E2E `Tampilan mobile` (viewport 390×844, `isMobile`): halaman publik (`/`, `/properti`, detail, `/masuk`), owner (`/manage`, `/manage/laporan`, `/manage/tagihan`, detail tagihan), dan portal (`/portal`, `/portal/tagihan`, detail tagihan, `/portal/pembayaran`) — memastikan `window.innerWidth` tetap 390 dan `scrollWidth` tidak melebihi lebar layar, serta drawer menu berfungsi.
+
+> Tangkapan layar mobile: [`06-beranda-mobile.jpg`](screenshots/06-beranda-mobile.jpg), [`24-mobile-dashboard.jpg`](screenshots/24-mobile-dashboard.jpg), [`25-mobile-tagihan.jpg`](screenshots/25-mobile-tagihan.jpg), [`26-mobile-portal-bayar.jpg`](screenshots/26-mobile-portal-bayar.jpg).
+
+### 16.2 PWA (Progressive Web App)
+- **Manifest** (`/site.webmanifest`): `id`, `start_url` & `scope` `/`, `display: standalone` (+`display_override`), `lang: id`, `theme_color #059669`, ikon 192 & 512 (maskable), **shortcut** "Cari Properti" (`/properti`) dan "Masuk" (`/masuk`), serta **screenshot** wide (1280×720) & narrow (720×1280) di `public/images/pwa/` untuk install prompt yang lebih kaya.
+- **Tautan PWA** di semua halaman: `<link rel="manifest">`, favicon `.ico`/`.svg`, `apple-touch-icon`, `theme-color`.
+- **Service worker** (`/sw.js`, didaftarkan otomatis pada build produksi dari `public.js` & `app.tsx`):
+  - precache: `/offline.html`, manifest, favicon, ikon, logo mark;
+  - aset statis `/build/*`, `/images/*`, `/icons/*`: cache-first + simpan salinan;
+  - foto properti `/storage/*`: stale-while-revalidate;
+  - navigasi halaman: network-first; saat offline menampilkan **`/offline.html`** (halaman "Anda sedang offline" dengan tombol coba lagi);
+  - **tidak pernah** meng-cache halaman terautentikasi (`/manage`, `/portal`, `/notifikasi`, dll.) maupun respons `X-Inertia`/non-GET;
+  - `notificationclick`: fokus ke tab aplikasi atau buka URL notifikasi.
+- **Tombol "Pasang aplikasi"** muncul otomatis saat browser mengirim `beforeinstallprompt` (Alpine `pwaInstall` di website publik; hook `useInstallPrompt()` di header dashboard/portal). Di iOS/iPadOS, instalasi dilakukan manual lewat Safari → **Bagikan → Tambah ke Layar Utama**.
+- Service worker & notifikasi browser membutuhkan **HTTPS** (atau `localhost`/`127.0.0.1` saat pengembangan). Saat memperbarui `offline.html`/ikon/manifest, naikkan konstanta `VERSION` di `public/sw.js` agar cache lama dibersihkan.
+
+> Tangkapan layar: [`22-notifikasi.jpg`](screenshots/22-notifikasi.jpg), [`23-halaman-notifikasi.jpg`](screenshots/23-halaman-notifikasi.jpg), [`27-offline.jpg`](screenshots/27-offline.jpg).
+
+## 17. Keamanan
+
+- **Notifikasi** hanya dapat dibaca/ditandai oleh pemiliknya (query selalu dibatasi `notifiable_id = user yang login`); service worker tidak menyimpan HTML terautentikasi sehingga tidak ada kebocoran data antar pengguna pada perangkat bersama.
 - **Enkripsi payload QRIS** menggunakan `APP_KEY`; payload tidak pernah diekspos ke non-owner.
 - **File privat**: bukti pembayaran & kuitansi pengeluaran di `storage/app/private`, diakses lewat route dengan pengecekan izin properti.
 - **Rate limit**: login 10/menit, aktivasi undangan 10/menit, kirim tautan reset & reset kata sandi 6/menit, form publik (pertanyaan 10/menit, booking 12/menit, bayar 10/menit, batal tanpa limit khusus).
@@ -273,7 +327,7 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - **Password** di-hash (cast `hashed`); token undangan acak 64 karakter, berlaku 7 hari, dan hanya dapat dipakai sekali.
 - **CSRF** Laravel aktif untuk semua form; request Inertia memakai meta `csrf-token`.
 
-## 17. Batasan Saat Ini & Rencana Pengembangan
+## 18. Batasan Saat Ini & Rencana Pengembangan
 
 **Batasan:**
 - Tidak ada integrasi payment gateway/QRIS API resmi — QRIS dimodifikasi dari payload statis merchant dan konfirmasi selalu manual.
@@ -281,13 +335,16 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - Hanya Rupiah & bahasa Indonesia; tanpa multi-currency/multi-bahasa.
 - Laporan berbasis kas (bukan akrual); ekspor PDF membutuhkan ekstensi PHP `dom`/`gd`/`mbstring` (sudah termasuk kebutuhan aplikasi).
 - Email (termasuk tautan reset kata sandi & pengingat) membutuhkan mailer yang berfungsi; di lokal dengan `MAIL_MAILER=log` email tidak terkirim nyata.
+- Notifikasi browser memakai polling 45 detik selama aplikasi/PWA terbuka; **Web Push (VAPID)** untuk notifikasi saat aplikasi tertutup belum disertakan.
+- PWA membutuhkan HTTPS (service worker tidak aktif di HTTP biasa) dan tidak menyediakan mode edit offline — data pengelolaan tetap membutuhkan koneksi.
 - Tanggal sewa dihitung per siklus penuh tanpa prorata.
 - Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
 - Kompatibilitas QRIS dinamis bergantung pada penerbit/dompet — wajib diuji scan nyata sebelum dipakai produksi.
 
-**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, uji E2E Playwright, CI GitHub Actions, dan code splitting halaman Inertia.
+**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, dan code splitting halaman Inertia.
 
 **Ide pengembangan lanjutan:**
+- Web Push (VAPID) untuk notifikasi saat PWA tertutup, dan preferensi notifikasi per pengguna.
 - Grafik tren pendapatan/piutang yang lebih interaktif dan ekspor multi-periode.
 - Pengiriman WhatsApp otomatis melalui penyedia resmi (opsional) dengan tetap mempertahankan verifikasi manual.
 - Audit aksesibilitas (WCAG) dan uji beban.
