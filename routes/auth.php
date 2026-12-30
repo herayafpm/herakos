@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function (): void {
     Route::get('/masuk', [LoginController::class, 'show'])->name('login');
     Route::post('/masuk', [LoginController::class, 'login'])->middleware('throttle:10,1')->name('login.submit');
+    Route::get('/masuk/dua-faktor', [LoginController::class, 'showChallenge'])->name('login.two-factor');
+    Route::post('/masuk/dua-faktor', [LoginController::class, 'verifyChallenge'])->middleware('throttle:6,1')->name('login.two-factor.verify');
 
     Route::get('/lupa-sandi', [PasswordResetController::class, 'showRequest'])->name('password.request');
     Route::post('/lupa-sandi', [PasswordResetController::class, 'sendLink'])->middleware('throttle:6,1')->name('password.email');
@@ -26,6 +28,10 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profil/notifikasi', [ProfileController::class, 'updateNotifications'])->name('profile.notifications.update');
+    Route::post('/profil/dua-faktor/mulai', [ProfileController::class, 'startTwoFactor'])->name('profile.two-factor.start');
+    Route::post('/profil/dua-faktor/konfirmasi', [ProfileController::class, 'confirmTwoFactor'])->name('profile.two-factor.confirm');
+    Route::post('/profil/dua-faktor/nonaktifkan', [ProfileController::class, 'disableTwoFactor'])->name('profile.two-factor.disable');
+    Route::post('/profil/dua-faktor/kode-pemulihan', [ProfileController::class, 'regenerateRecoveryCodes'])->name('profile.two-factor.recovery-codes');
 
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifikasi/terbaru', [NotificationController::class, 'latest'])->name('notifications.latest');

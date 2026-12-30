@@ -23,6 +23,7 @@ import {
     Receipt,
     Settings,
     TrendingDown,
+    Upload,
     User,
     UserCog,
     Users,
@@ -728,6 +729,7 @@ export function ManageLayout({ children }: { children: ReactNode }) {
             title: 'Owner',
             items: [
                 { label: 'Staf', href: '/manage/staf', icon: UserCog, visible: access.is_manager },
+                { label: 'Impor Data', href: '/manage/impor', icon: Upload, visible: access.is_manager },
                 { label: 'QRIS', href: '/manage/qris', icon: QrCode, visible: access.is_manager },
                 { label: 'Pengaturan', href: '/manage/pengaturan', icon: Settings, visible: access.is_manager },
             ],

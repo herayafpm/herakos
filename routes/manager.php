@@ -4,6 +4,7 @@ use App\Http\Controllers\Manager\AnnouncementController;
 use App\Http\Controllers\Manager\BookingController;
 use App\Http\Controllers\Manager\DashboardController;
 use App\Http\Controllers\Manager\ExpenseController;
+use App\Http\Controllers\Manager\ImportController;
 use App\Http\Controllers\Manager\InquiryController;
 use App\Http\Controllers\Manager\InvoiceController;
 use App\Http\Controllers\Manager\MaintenanceTicketController;
@@ -92,6 +93,10 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::delete('/pengumuman/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
 
         Route::middleware('role:manager')->group(function (): void {
+            Route::get('/impor', [ImportController::class, 'index'])->name('import.index');
+            Route::post('/impor', [ImportController::class, 'store'])->middleware('throttle:10,1')->name('import.store');
+            Route::get('/impor/template/{type}/{format}', [ImportController::class, 'template'])->name('import.template');
+
             Route::get('/staf', [StaffController::class, 'index'])->name('staff.index');
             Route::post('/staf', [StaffController::class, 'store'])->name('staff.store');
             Route::put('/staf/{staff}', [StaffController::class, 'update'])->name('staff.update');

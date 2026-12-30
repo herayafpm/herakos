@@ -87,6 +87,15 @@ test.describe('Dashboard pengelola', () => {
         await expect(page.getByRole('heading', { name: 'Pengumuman', exact: true, level: 1 })).toBeVisible();
         await expect(page.getByText('Pemeliharaan air PAM hari Sabtu').first()).toBeVisible();
 
+        await page.goto('/manage/impor');
+        await expect(page.getByRole('heading', { name: 'Impor Data Awal', exact: true, level: 1 })).toBeVisible();
+        await expect(page.getByText('Format kolom: Unit').first()).toBeVisible();
+        await expect(page.getByRole('link', { name: /Template CSV/i }).first()).toBeVisible();
+
+        await page.goto('/profil');
+        await expect(page.getByRole('heading', { name: 'Verifikasi dua langkah (2FA)' })).toBeVisible();
+        await expect(page.getByRole('button', { name: /Aktifkan verifikasi dua langkah/i })).toBeVisible();
+
         await page.goto('/manage/qris');
         await expect(page.getByRole('heading', { name: 'QRIS Dinamis', exact: true, level: 1 })).toBeVisible();
 

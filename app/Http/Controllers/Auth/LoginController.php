@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,11 +15,16 @@ use Inertia\Response;
 
 class LoginController extends Controller
 {
+    public function __construct(private TwoFactorService $twoFactor) {}
+
     public function show(Request $request): Response|RedirectResponse
     {
         if ($request->user()) {
             return redirect()->route($request->user()->isTenant() ? 'portal.dashboard' : 'manage.dashboard');
         }
+
+        // Kembali ke halaman masuk membatalkan proses verifikasi dua langkah yang tertunda.
+        $request->session()->forget(['two_factor_user_id', 'two_factor_remember']);
 
         return Inertia::render('Auth/Login', [
             'status' => $request->session()->get('status'),
@@ -46,12 +52,86 @@ class LoginController extends Controller
             ]);
         }
 
+        if ($user->isManager() && $user->hasTwoFactorEnabled()) {
+            $request->session()->put([
+                'two_factor_user_id' => $user->id,
+                'two_factor_remember' => $request->boolean('remember'),
+            ]);
+            $request->session()->regenerate();
+
+            return redirect()->route('login.two-factor');
+        }
+
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        $target = $user->isTenant() ? route('portal.dashboard', absolute: false) : route('manage.dashboard', absolute: false);
+        return redirect()->intended($this->targetFor($user));
+    }
 
-        return redirect()->intended($target);
+    public function showChallenge(Request $request): Response|RedirectResponse
+    {
+        $user = $this->pendingUser($request);
+
+        if (! $user) {
+            return redirect()->route('login');
+        }
+
+        return Inertia::render('Auth/TwoFactorChallenge', [
+            'email' => $user->email,
+        ]);
+    }
+
+    public function verifyChallenge(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:32'],
+        ], [
+            'code.required' => 'Masukkan kode verifikasi dua langkah.',
+        ]);
+
+        $user = $this->pendingUser($request);
+
+        if (! $user) {
+            return redirect()->route('login')->with('status', 'Sesi verifikasi berakhir. Silakan masuk kembali.');
+        }
+
+        if (! $this->twoFactor->verifyLoginCode($user, $validated['code'])) {
+            throw ValidationException::withMessages([
+                'code' => 'Kode verifikasi tidak valid atau sudah kedaluwarsa.',
+            ]);
+        }
+
+        $remember = (bool) $request->session()->get('two_factor_remember', false);
+        $request->session()->forget(['two_factor_user_id', 'two_factor_remember']);
+
+        Auth::login($user, $remember);
+        $request->session()->regenerate();
+
+        return redirect()->intended($this->targetFor($user));
+    }
+
+    private function pendingUser(Request $request): ?User
+    {
+        $userId = $request->session()->get('two_factor_user_id');
+
+        if (! $userId) {
+            return null;
+        }
+
+        $user = User::query()->find($userId);
+
+        if (! $user || ! $user->is_active || ! $user->isManager() || ! $user->hasTwoFactorEnabled()) {
+            $request->session()->forget(['two_factor_user_id', 'two_factor_remember']);
+
+            return null;
+        }
+
+        return $user;
+    }
+
+    private function targetFor(User $user): string
+    {
+        return $user->isTenant() ? route('portal.dashboard', absolute: false) : route('manage.dashboard', absolute: false);
     }
 
     public function logout(Request $request): RedirectResponse

@@ -215,7 +215,14 @@ class ReportExportService
      */
     public function xlsx(array $report, string $section, string $filename): Response
     {
-        $rows = $this->rows($report, $section);
+        return $this->xlsxRows($this->rows($report, $section), $this->sheetName($section), $filename);
+    }
+
+    /**
+     * @param  list<list<string|int|float|null>>  $rows
+     */
+    public function xlsxRows(array $rows, string $sheetName, string $filename): Response
+    {
         $sheetXml = $this->worksheetXml($rows);
 
         $files = [
@@ -233,7 +240,7 @@ class ReportExportService
                 .'</Relationships>',
             'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-                .'<sheets><sheet name="'.e($this->sheetName($section)).'" sheetId="1" r:id="rId1"/></sheets>'
+                .'<sheets><sheet name="'.e($sheetName).'" sheetId="1" r:id="rId1"/></sheets>'
                 .'</workbook>',
             'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'

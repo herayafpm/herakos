@@ -4,14 +4,19 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
 {
+    public function __construct(private TwoFactorService $twoFactor) {}
+
     public function edit(Request $request): Response
     {
         $user = $request->user();
@@ -25,7 +30,135 @@ class ProfileController extends Controller
             ],
             'pushPreferences' => $user->pushPreferences(),
             'pushCategories' => User::PUSH_CATEGORIES,
+            'twoFactor' => $this->twoFactorPayload($request, $user),
         ]);
+    }
+
+    public function startTwoFactor(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isManager(), 403);
+
+        if ($user->hasTwoFactorEnabled()) {
+            return back()->with('error', 'Verifikasi dua langkah sudah aktif.');
+        }
+
+        if (! $user->hasPendingTwoFactorSetup()) {
+            $user->forceFill([
+                'two_factor_secret' => $this->twoFactor->generateSecret(),
+                'two_factor_recovery_codes' => $this->twoFactor->generateRecoveryCodes(),
+                'two_factor_confirmed_at' => null,
+                'two_factor_last_step' => null,
+            ])->save();
+        }
+
+        return back()->with('success', 'Pindai kode QR dengan aplikasi autentikator, lalu masukkan kode 6 digit untuk mengaktifkan.');
+    }
+
+    public function confirmTwoFactor(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isManager(), 403);
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:12'],
+        ], [
+            'code.required' => 'Masukkan kode 6 digit dari aplikasi autentikator.',
+        ]);
+
+        if (! $this->twoFactor->confirmSetup($user, $validated['code'])) {
+            throw ValidationException::withMessages([
+                'code' => 'Kode verifikasi tidak valid. Periksa waktu di ponsel Anda lalu coba lagi.',
+            ]);
+        }
+
+        return back()
+            ->with('success', 'Verifikasi dua langkah berhasil diaktifkan.')
+            ->with('two_factor_recovery_codes', $user->fresh()->two_factor_recovery_codes ?? []);
+    }
+
+    public function disableTwoFactor(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isManager(), 403);
+
+        $validated = $request->validate([
+            'password' => ['required', 'string'],
+            'code' => ['required', 'string', 'max:32'],
+        ], [
+            'password.required' => 'Masukkan kata sandi akun Anda.',
+            'code.required' => 'Masukkan kode autentikator atau kode pemulihan.',
+        ]);
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages(['password' => 'Kata sandi tidak sesuai.']);
+        }
+
+        if (! $this->twoFactor->verifyLoginCode($user, $validated['code'])) {
+            throw ValidationException::withMessages(['code' => 'Kode verifikasi tidak valid atau sudah kedaluwarsa.']);
+        }
+
+        $user->forceFill([
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+            'two_factor_last_step' => null,
+        ])->save();
+
+        return back()->with('success', 'Verifikasi dua langkah telah dinonaktifkan.');
+    }
+
+    public function regenerateRecoveryCodes(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isManager(), 403);
+
+        $validated = $request->validate([
+            'password' => ['required', 'string'],
+        ], [
+            'password.required' => 'Masukkan kata sandi akun Anda.',
+        ]);
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages(['password' => 'Kata sandi tidak sesuai.']);
+        }
+
+        if (! $user->hasTwoFactorEnabled()) {
+            return back()->with('error', 'Verifikasi dua langkah belum aktif.');
+        }
+
+        $codes = $this->twoFactor->generateRecoveryCodes();
+        $user->forceFill(['two_factor_recovery_codes' => $codes])->save();
+
+        return back()
+            ->with('success', 'Kode pemulihan baru berhasil dibuat. Kode lama tidak berlaku lagi.')
+            ->with('two_factor_recovery_codes', $codes);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function twoFactorPayload(Request $request, User $user): ?array
+    {
+        if (! $user->isManager()) {
+            return null;
+        }
+
+        $enabled = $user->hasTwoFactorEnabled();
+        $pending = $user->hasPendingTwoFactorSetup();
+        $secret = $pending ? (string) $user->two_factor_secret : null;
+
+        return [
+            'enabled' => $enabled,
+            'pending' => $pending,
+            'secret' => $secret,
+            'otpauth_uri' => $secret ? $this->twoFactor->otpauthUrl($user, $secret) : null,
+            'qr_data_uri' => $secret ? $this->twoFactor->qrDataUri($user, $secret) : null,
+            'recovery_codes_remaining' => $enabled && is_array($user->two_factor_recovery_codes)
+                ? count($user->two_factor_recovery_codes)
+                : 0,
+            'recovery_codes' => $request->session()->get('two_factor_recovery_codes'),
+        ];
     }
 
     public function updateNotifications(Request $request): RedirectResponse
