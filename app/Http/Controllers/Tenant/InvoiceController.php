@@ -105,6 +105,7 @@ class InvoiceController extends Controller
                 'payments' => $invoice->payments->map(fn (Payment $payment): array => [
                     'id' => $payment->id,
                     'amount' => (float) $payment->amount,
+                    'status' => $payment->status,
                     'method_label' => $payment->methodLabel(),
                     'status_label' => $payment->statusLabel(),
                     'status_color' => $payment->statusColor(),

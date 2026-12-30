@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AuthAndPortalTest extends TestCase
@@ -154,6 +155,29 @@ class AuthAndPortalTest extends TestCase
         $this->assertSame($owner->id, $payment->verified_by);
         $this->assertSame(Invoice::STATUS_PAID, $unpaidInvoice->status);
         $this->assertSame(1500000.0, $unpaidInvoice->paidAmount());
+    }
+
+    public function test_portal_invoice_detail_exposes_payment_status_so_rejected_proofs_can_be_resent(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $this->seed();
+
+        $tenantUser = User::query()->where('email', 'penghuni@herakos.test')->firstOrFail();
+
+        $invoice = Invoice::query()
+            ->whereHas('tenancy', fn ($query) => $query->whereHas('tenant', fn ($inner) => $inner->where('user_id', $tenantUser->id)))
+            ->whereHas('payments', fn ($query) => $query->where('status', Payment::STATUS_REJECTED))
+            ->firstOrFail();
+
+        $this->actingAs($tenantUser)
+            ->get(route('portal.invoices.show', $invoice))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Portal/Invoices/Show')
+                ->where('invoice.payments.0.status', Payment::STATUS_REJECTED)
+                ->where('canPay', true));
     }
 
     public function test_manager_and_finance_staff_can_login_to_the_demo_accounts(): void

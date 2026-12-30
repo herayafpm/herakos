@@ -7,6 +7,7 @@ import type { PageProps } from '../../../types';
 interface PaymentRow {
     id: number;
     amount: number;
+    status: string;
     method_label: string;
     status_label: string;
     status_color: string;

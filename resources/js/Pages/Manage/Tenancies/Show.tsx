@@ -24,7 +24,6 @@ interface Props {
         property_id: number;
         property: string | null;
         unit: string | null;
-        tenant: string | null;
         tenant_phone: string | null;
         start_date: string;
         end_date: string | null;
@@ -42,7 +41,16 @@ interface Props {
         total_billed: number;
         total_paid: number;
         outstanding: number;
-        tenant?: any;
+        tenant?: {
+            id: number;
+            name: string;
+            email: string | null;
+            phone: string | null;
+            id_number: string | null;
+            has_portal: boolean;
+            portal_active: boolean;
+            whatsapp_url: string | null;
+        } | null;
         [key: string]: any;
     };
     canManage: boolean;

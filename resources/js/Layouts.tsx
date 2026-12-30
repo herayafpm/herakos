@@ -412,18 +412,12 @@ export function RoleLayout({ children }: { children: ReactNode }) {
     return access.is_tenant ? <PortalLayout>{children}</PortalLayout> : <ManageLayout>{children}</ManageLayout>;
 }
 
-export function manageLayout(page: ReactNode) {
-    return <ManageLayout>{page}</ManageLayout>;
-}
+// Inertia v3 mengenali layout resolver dari fungsi tanpa `prototype` (arrow function).
+// Fungsi deklarasi biasa (`function ...`) dianggap komponen layout, bukan resolver.
+export const manageLayout = (page: ReactNode) => <ManageLayout>{page}</ManageLayout>;
 
-export function portalLayout(page: ReactNode) {
-    return <PortalLayout>{page}</PortalLayout>;
-}
+export const portalLayout = (page: ReactNode) => <PortalLayout>{page}</PortalLayout>;
 
-export function authLayout(page: ReactNode) {
-    return <AuthLayout>{page}</AuthLayout>;
-}
+export const authLayout = (page: ReactNode) => <AuthLayout>{page}</AuthLayout>;
 
-export function roleLayout(page: ReactNode) {
-    return <RoleLayout>{page}</RoleLayout>;
-}
+export const roleLayout = (page: ReactNode) => <RoleLayout>{page}</RoleLayout>;
