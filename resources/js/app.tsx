@@ -2,18 +2,20 @@ import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { authLayout, manageLayout, portalLayout, roleLayout } from './Layouts';
 
-const pages = import.meta.glob('./Pages/**/*.tsx', { eager: true }) as Record<string, { default: any }>;
+// Dimuat lazy per halaman agar bundle awal lebih kecil (code splitting oleh Vite).
+const pages = import.meta.glob('./Pages/**/*.tsx');
 
 createInertiaApp({
     title: (title) => (title ? `${title} — Herakos` : 'Herakos'),
-    resolve: (name) => {
+    resolve: async (name) => {
         const key = `./Pages/${name}.tsx`;
-        const module = pages[key];
+        const loader = pages[key];
 
-        if (!module) {
+        if (!loader) {
             throw new Error(`Halaman Inertia tidak ditemukan: ${name}`);
         }
 
+        const module = (await loader()) as { default: any };
         const component = module.default;
 
         if (!component.layout) {

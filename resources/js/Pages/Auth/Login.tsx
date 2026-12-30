@@ -49,6 +49,11 @@ export default function Login({ status }: { status?: string | null }) {
                             required
                         />
                     </Field>
+                    <div className="-mt-2 text-right">
+                        <Link href="/lupa-sandi" className="text-xs font-semibold text-emerald-700 hover:underline">
+                            Lupa kata sandi?
+                        </Link>
+                    </div>
                     <label className="flex items-center gap-2 text-sm text-slate-600">
                         <input
                             type="checkbox"

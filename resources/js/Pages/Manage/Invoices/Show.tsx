@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Check, FileImage, Printer, Receipt, Wallet, X } from 'lucide-react';
+import { ArrowLeft, Check, FileImage, MessageCircle, Printer, Receipt, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Field, Modal, PageHeader, SectionCard, formatDate, formatDateTime, formatRupiah, todayString } from '../../../Components/ui';
 import type { PageProps } from '../../../types';
@@ -40,6 +40,7 @@ interface InvoiceDetail {
     has_pending: boolean;
     notes: string | null;
     tenancy_id: number | null;
+    whatsapp_url: string | null;
     payments: PaymentRow[];
 }
 
@@ -114,6 +115,11 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                 <button type="button" onClick={() => window.print()} className="hk-btn hk-btn-secondary no-print">
                     <Printer className="h-4 w-4" /> Cetak
                 </button>
+                {invoice.whatsapp_url && invoice.remaining > 0 && invoice.status !== 'cancelled' ? (
+                    <a href={invoice.whatsapp_url} target="_blank" rel="noreferrer" className="hk-btn hk-btn-secondary no-print">
+                        <MessageCircle className="h-4 w-4" /> Ingatkan via WhatsApp
+                    </a>
+                ) : null}
                 {canRecord && invoice.status !== 'cancelled' && invoice.remaining > 0 ? (
                     <button type="button" onClick={() => setManualOpen(true)} className="hk-btn hk-btn-primary no-print">
                         <Wallet className="h-4 w-4" /> Catat pembayaran

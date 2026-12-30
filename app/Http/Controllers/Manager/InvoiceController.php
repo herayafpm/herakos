@@ -234,6 +234,7 @@ class InvoiceController extends Controller
             'overdue' => $invoice->isOverdue(),
             'has_pending' => $invoice->hasPendingPayment(),
             'can_manage' => $request->user()->hasPermissionOn($invoice->property_id, Permissions::INVOICES_MANAGE),
+            'whatsapp_url' => $invoice->whatsappReminderUrl(),
         ];
     }
 }

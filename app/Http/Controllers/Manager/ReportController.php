@@ -4,19 +4,24 @@ namespace App\Http\Controllers\Manager;
 
 use App\Http\Controllers\Controller;
 use App\Models\Property;
+use App\Services\ReportExportService;
 use App\Services\ReportService;
 use App\Support\Permissions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Inertia\Inertia;
-use Inertia\Response;
+use Inertia\Response as InertiaResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    public function __construct(private ReportService $reports) {}
+    public function __construct(
+        private ReportService $reports,
+        private ReportExportService $exporter,
+    ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): InertiaResponse
     {
         $user = $request->user();
         $propertyIds = $this->reportPropertyIds($request);
@@ -53,10 +58,12 @@ class ReportController extends Controller
                 'property_id' => $propertyFilter,
             ],
             'generatedAt' => now()->format('d/m/Y H:i'),
+            'exportFormats' => ReportExportService::FORMATS,
+            'exportSections' => ReportExportService::SECTIONS,
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): Response|StreamedResponse
     {
         $user = $request->user();
         $propertyIds = $this->reportPropertyIds($request);
@@ -72,80 +79,36 @@ class ReportController extends Controller
         }
 
         $report = $this->reports->build($user, $from, $to, $propertyFilter);
+
         $section = (string) $request->query('section', 'income');
 
-        $filename = 'laporan-'.$section.'-'.$from->format('Ymd').'-'.$to->format('Ymd').'.csv';
+        if (! in_array($section, ReportExportService::SECTIONS, true)) {
+            $section = 'income';
+        }
 
-        return response()->streamDownload(function () use ($report, $section): void {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
+        if ($section !== 'occupancy' && empty($report['finance'])) {
+            abort(403, 'Anda tidak memiliki akses laporan keuangan.');
+        }
 
-            $put = function (array $row) use ($handle): void {
-                fputcsv($handle, $row, ';');
-            };
+        $format = strtolower((string) $request->query('format', 'csv'));
 
-            if ($section === 'income' && $report['finance']) {
-                $put(['Laporan Pemasukan (Kas)']);
-                $put(['Periode', $report['period']['from'].' s.d. '.$report['period']['to']]);
-                $put([]);
-                $put(['Tanggal', 'Properti', 'Unit', 'Penyewa', 'Jenis', 'Metode', 'Nominal', 'Verifikator']);
+        if (! in_array($format, ReportExportService::FORMATS, true)) {
+            $format = 'csv';
+        }
 
-                foreach ($report['finance']['income_records'] as $row) {
-                    $put([$row['date'], $row['property'], $row['unit'], $row['tenant'], $row['type'], $row['method'], $row['amount'], $row['verifier']]);
-                }
+        $filename = $this->exporter->filename($section, $format, $from, $to);
 
-                $put([]);
-                $put(['Total Pemasukan', $report['finance']['summary']['income']]);
-            } elseif ($section === 'expense' && $report['finance']) {
-                $put(['Laporan Pengeluaran']);
-                $put(['Periode', $report['period']['from'].' s.d. '.$report['period']['to']]);
-                $put([]);
-                $put(['Tanggal', 'Properti', 'Kategori', 'Deskripsi', 'Nominal', 'Dicatat Oleh']);
+        $scope = $propertyFilter !== null
+            ? (Property::query()->whereKey($propertyFilter)->value('name') ?? 'Properti')
+            : 'Semua properti yang dapat diakses';
 
-                foreach ($report['finance']['expense_records'] as $row) {
-                    $put([$row['date'], $row['property'], $row['category'], $row['description'], $row['amount'], $row['recorder']]);
-                }
+        $periodLabel = $from->format('d/m/Y').' s.d. '.$to->format('d/m/Y');
 
-                $put([]);
-                $put(['Total Pengeluaran', $report['finance']['summary']['expense']]);
-                $put(['Laba-Rugi Kas', $report['finance']['summary']['net']]);
-            } elseif ($section === 'receivables' && $report['finance']) {
-                $put(['Laporan Piutang & Umur Tunggakan']);
-                $put(['Periode', $report['period']['from'].' s.d. '.$report['period']['to']]);
-                $put([]);
-                $put(['No. Tagihan', 'Properti', 'Unit', 'Penghuni', 'Jatuh Tempo', 'Nominal', 'Dibayar', 'Sisa', 'Status', 'Umur']);
-
-                foreach ($report['finance']['receivables'] as $row) {
-                    $put([$row['invoice_number'], $row['property'], $row['unit'], $row['tenant'], $row['due_date'], $row['amount'], $row['paid'], $row['remaining'], $row['status_label'], $row['overdue'] ? $row['bucket'] : 'Belum jatuh tempo']);
-                }
-
-                $put([]);
-                $put(['Total Piutang', $report['finance']['summary']['outstanding']]);
-                $put(['Total Terlambat', $report['finance']['summary']['overdue']]);
-            } else {
-                $put(['Laporan Hunian & Booking']);
-                $put(['Periode', $report['period']['from'].' s.d. '.$report['period']['to']]);
-                $put([]);
-                $put(['Properti', 'Kota', 'Total Unit', 'Unit Aktif', 'Terisi', 'Tersedia', 'Maintenance', 'Nonaktif', 'Tingkat Hunian (%)']);
-
-                foreach ($report['occupancy']['rows'] as $row) {
-                    $put([$row['property'], $row['city'], $row['total_units'], $row['active_units'], $row['occupied'], $row['available'], $row['maintenance'], $row['inactive'], $row['occupancy_rate']]);
-                }
-
-                $put([]);
-                $put(['Ringkasan Booking']);
-                $put(['Total Booking', $report['bookings']['total']]);
-                $put(['Konversi (%)', $report['bookings']['conversion_rate']]);
-
-                foreach ($report['bookings']['counts'] as $row) {
-                    $put([$row['status'], $row['count']]);
-                }
-            }
-
-            fclose($handle);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+        return match ($format) {
+            'xlsx' => $this->exporter->xlsx($report, $section, $filename),
+            'pdf' => $this->exporter->pdf($report, $section, $periodLabel, $scope, $filename),
+            default => $this->exporter->csv($report, $section, $filename),
+        };
     }
 
     /**

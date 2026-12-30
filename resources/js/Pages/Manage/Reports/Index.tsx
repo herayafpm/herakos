@@ -21,6 +21,7 @@ export default function ReportsIndex({ report, properties, filters, generatedAt 
     const canFinance: boolean = report.can_finance && Boolean(finance);
 
     const [tab, setTab] = useState<string>(canFinance ? 'finance' : 'occupancy');
+    const [exportFormat, setExportFormat] = useState<'csv' | 'xlsx' | 'pdf'>('csv');
     const [filterState, setFilterState] = useState({
         from: filters.from,
         to: filters.to,
@@ -37,12 +38,14 @@ export default function ReportsIndex({ report, properties, filters, generatedAt 
     };
 
     const exportUrl = (section: string) => {
-        const params = new URLSearchParams({ section, from: filters.from, to: filters.to });
+        const params = new URLSearchParams({ section, format: exportFormat, from: filters.from, to: filters.to });
         if (filters.property_id) {
             params.set('property_id', String(filters.property_id));
         }
         return `/manage/laporan/ekspor?${params.toString()}`;
     };
+
+    const formatLabel = exportFormat === 'xlsx' ? 'Excel' : exportFormat.toUpperCase();
 
     const monthlyMax = finance
         ? Math.max(1, ...finance.monthly_series.flatMap((row: any) => [Number(row.income), Number(row.expense)]))
@@ -94,25 +97,44 @@ export default function ReportsIndex({ report, properties, filters, generatedAt 
                 <button type="submit" className="hk-btn hk-btn-primary">
                     <BarChart3 className="h-4 w-4" /> Tampilkan
                 </button>
-                <div className="ml-auto flex flex-wrap gap-2">
+            </form>
+
+            <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm no-print">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                    <Download className="h-3.5 w-3.5" /> Ekspor laporan:
+                </span>
+                <select
+                    value={exportFormat}
+                    onChange={(e) => setExportFormat(e.target.value as 'csv' | 'xlsx' | 'pdf')}
+                    className="hk-input w-auto py-1.5 text-xs"
+                    aria-label="Format ekspor"
+                >
+                    <option value="csv">CSV (kompatibel Excel)</option>
+                    <option value="xlsx">Excel (.xlsx)</option>
+                    <option value="pdf">PDF (siap cetak)</option>
+                </select>
+                <div className="flex flex-wrap gap-2">
                     {canFinance ? (
                         <>
+                            <a href={exportUrl('summary')} className="hk-btn hk-btn-secondary hk-btn-sm">
+                                Ringkasan ({formatLabel})
+                            </a>
                             <a href={exportUrl('income')} className="hk-btn hk-btn-secondary hk-btn-sm">
-                                <Download className="h-3.5 w-3.5" /> Pemasukan (CSV)
+                                Pemasukan ({formatLabel})
                             </a>
                             <a href={exportUrl('expense')} className="hk-btn hk-btn-secondary hk-btn-sm">
-                                <Download className="h-3.5 w-3.5" /> Pengeluaran (CSV)
+                                Pengeluaran ({formatLabel})
                             </a>
                             <a href={exportUrl('receivables')} className="hk-btn hk-btn-secondary hk-btn-sm">
-                                <Download className="h-3.5 w-3.5" /> Piutang (CSV)
+                                Piutang ({formatLabel})
                             </a>
                         </>
                     ) : null}
                     <a href={exportUrl('occupancy')} className="hk-btn hk-btn-secondary hk-btn-sm">
-                        <Download className="h-3.5 w-3.5" /> Hunian &amp; Booking (CSV)
+                        Hunian &amp; Booking ({formatLabel})
                     </a>
                 </div>
-            </form>
+            </div>
 
             <div className="mb-5 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 no-print">
                 {tabs
@@ -210,12 +232,18 @@ export default function ReportsIndex({ report, properties, filters, generatedAt 
                                     <p className="px-5 py-6 text-sm text-slate-500">Belum ada pemasukan terverifikasi.</p>
                                 ) : (
                                     <ul className="divide-y divide-slate-100 text-sm">
-                                        {finance.income_by_method.map((row: any) => (
-                                            <li key={row.method} className="flex items-center justify-between gap-3 px-5 py-3">
-                                                <span className="text-slate-600">{row.method}</span>
-                                                <span className="font-semibold text-slate-900">{formatRupiah(row.amount)}</span>
-                                            </li>
-                                        ))}
+                                        {finance.income_by_method.map((row: any) => {
+                                            const share = Number(finance.summary.income) > 0 ? (Number(row.amount) / Number(finance.summary.income)) * 100 : 0;
+
+                                            return (
+                                                <li key={row.method} className="flex items-center justify-between gap-3 px-5 py-3">
+                                                    <span className="text-slate-600">
+                                                        {row.method} <span className="text-xs text-slate-400">({share.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%)</span>
+                                                    </span>
+                                                    <span className="font-semibold text-slate-900">{formatRupiah(row.amount)}</span>
+                                                </li>
+                                            );
+                                        })}
                                     </ul>
                                 )}
                             </SectionCard>

@@ -162,4 +162,46 @@ class Invoice extends Model
             default => '> 60 hari',
         };
     }
+
+    /**
+     * Tautan wa.me untuk mengingatkan penghuni tentang tagihan yang belum lunas.
+     */
+    public function whatsappReminderUrl(): ?string
+    {
+        if (in_array($this->status, [self::STATUS_PAID, self::STATUS_CANCELLED], true)) {
+            return null;
+        }
+
+        $remaining = $this->remainingAmount();
+
+        if ($remaining <= 0) {
+            return null;
+        }
+
+        $this->loadMissing(['tenancy.tenant', 'tenancy.unit', 'property']);
+
+        $tenant = $this->tenancy?->tenant;
+        $phone = $tenant?->phone;
+
+        if (! $tenant || ! $phone) {
+            return null;
+        }
+
+        $siteName = site_setting('site_name', config('app.name'));
+        $unitName = $this->tenancy?->unit?->name;
+        $propertyName = $this->property?->name;
+        $due = $this->due_date?->translatedFormat('d F Y');
+
+        $lines = [
+            "Halo {$tenant->name}, kami dari pengelola {$siteName}.",
+            "Kami mengingatkan tagihan {$this->invoice_number}".($propertyName ? " untuk {$propertyName}" : '').($unitName ? " ({$unitName})" : '').'.',
+            $this->isOverdue()
+                ? 'Sisa tagihan sebesar '.rupiah($remaining)." telah melewati jatuh tempo ({$due})."
+                : 'Sisa tagihan sebesar '.rupiah($remaining)." akan jatuh tempo pada {$due}.",
+            'Pembayaran dapat dilakukan melalui QRIS atau transfer bank di portal penghuni. Jika sudah membayar, mohon abaikan pesan ini.',
+            'Terima kasih.',
+        ];
+
+        return wa_link($phone, implode("\n", $lines));
+    }
 }

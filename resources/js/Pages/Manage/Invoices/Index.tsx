@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { RefreshCw, Search } from 'lucide-react';
+import { MessageCircle, RefreshCw, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, EmptyState, PageHeader, Pagination, StatCard, formatDate, formatRupiah } from '../../../Components/ui';
 
@@ -22,6 +22,7 @@ interface InvoiceRow {
     overdue: boolean;
     has_pending: boolean;
     can_manage: boolean;
+    whatsapp_url: string | null;
 }
 
 interface Props {
@@ -151,6 +152,17 @@ export default function InvoicesIndex({ invoices, properties, summary, filters, 
                                                 {invoice.invoice_number}
                                             </Link>
                                             <p className="mt-0.5 text-[11px] text-slate-400">{invoice.property}</p>
+                                            {invoice.whatsapp_url && invoice.remaining > 0 ? (
+                                                <a
+                                                    href={invoice.whatsapp_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                                                    title="Kirim pengingat tagihan via WhatsApp"
+                                                >
+                                                    <MessageCircle className="h-3 w-3" /> Ingatkan via WhatsApp
+                                                </a>
+                                            ) : null}
                                         </td>
                                         <td className="hk-td">
                                             <p className="font-medium text-slate-900">{invoice.tenant ?? '-'}</p>
