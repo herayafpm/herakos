@@ -1,0 +1,272 @@
+# Dokumentasi Fitur Herakos
+
+Dokumen ini menjelaskan **apa saja yang bisa dilakukan Herakos**, bagaimana aturan bisnisnya bekerja, serta batasan yang perlu diketahui. Untuk langkah pemakaian sehari-hari per peran, lihat [`PANDUAN_PENGGUNAAN.md`](PANDUAN_PENGGUNAAN.md).
+
+## 1. Peta Peran
+
+| Peran | Masuk ke | Cakupan |
+| --- | --- | --- |
+| **Pengunjung** | Website publik (`/`) | Mencari properti, mengirim pertanyaan, membuat booking online tanpa akun, membayar DP, membatalkan booking |
+| **Penghuni** (`tenant`) | Portal (`/portal`) | Melihat kontrak, tagihan, riwayat pembayaran, dan membayar tagihannya sendiri |
+| **Staf** (`staff`) | Dashboard (`/manage`) | Mengelola properti yang ditugaskan sesuai preset/izin granular |
+| **Owner / Manager** (`manager`) | Dashboard (`/manage`) | Akses penuh semua properti + fitur khusus owner |
+
+Login tunggal di `/masuk`; setelah berhasil, pengguna diarahkan otomatis ke `/manage` (owner & staf) atau `/portal` (penghuni). Akun nonaktif (`is_active = false`) ditolak dengan 403.
+
+## 2. Website Publik
+
+Dirender server dengan Blade + Tailwind CSS + Alpine.js sehingga ramah mesin pencari.
+
+| Halaman | Path | Isi |
+| --- | --- | --- |
+| Beranda | `/` | Hero + pencarian (kata kunci, jenis, kota), statistik properti, properti unggulan, keunggulan, langkah menyewa, CTA WhatsApp |
+| Cari properti | `/properti` | Filter `q`, `type` (`kos`/`kontrakan`/`campuran`), `city`, `max_price`; paginasi 9 per halaman; hanya properti berstatus **publish** |
+| Detail properti | `/properti/{slug}` | Galeri foto, tentang properti, fasilitas, daftar unit + status ketersediaan & tombol booking, info DP, form "Tanya / ingin survei", rekening resmi aktif, tombol WhatsApp & peta |
+| Form minat | `POST /tanya` | Menyimpan prospek (`inquiries`) + honeypot anti-bot + rate limit 10/menit |
+| Booking publik | `GET /booking/{token}` | Status booking, rincian biaya, hitung mundur hold, QRIS dinamis / rekening transfer, form kirim bukti DP, tombol batal |
+| Kirim bukti DP | `POST /booking/{token}/bayar` | Rate limit 10/menit; membuat `payments` pending, booking → `waiting_verification` |
+| Batalkan booking | `POST /booking/{token}/batal` | Hanya saat `pending_payment`; slot dilepas |
+| Sitemap & robots | `/sitemap.xml`, `/robots.txt` | Sitemap memuat beranda, katalog, dan detail properti publish; robots melarang `/manage`, `/portal`, `/booking/` |
+
+**SEO & berbagi tautan:** meta title/description dinamis, canonical, Open Graph (`og:image` memakai cover properti; jika tidak ada memakai `public/images/logo/herakos-og.png`), Twitter Card, `theme-color`, favicon, apple touch icon, dan `site.webmanifest`.
+
+**WhatsApp:** hanya tautan `wa.me` (helper `wa_link()` menormalkan `08xx`/`8xx`/`62xx` → `62xx`). Tidak ada API/gateway WhatsApp; tombol membuka chat dengan template pesan yang sudah terisi.
+
+> Tangkapan layar: [`01-beranda.jpg`](screenshots/01-beranda.jpg), [`02-cari-properti.jpg`](screenshots/02-cari-properti.jpg), [`03-detail-properti.jpg`](screenshots/03-detail-properti.jpg), [`03b-detail-unit.jpg`](screenshots/03b-detail-unit.jpg), [`06-beranda-mobile.jpg`](screenshots/06-beranda-mobile.jpg).
+
+## 3. Booking Online dengan DP
+
+Booking dapat dilakukan **tanpa akun**. Alur lengkapnya:
+
+```mermaid
+flowchart LR
+    A[Pilih unit & tanggal] --> B[pending_payment<br/>slot di-hold]
+    B -->|kirim bukti DP| C[waiting_verification]
+    B -->|lewat expires_at| E[expired]
+    B -->|dibatalkan tamu/staf| X[cancelled]
+    C -->|staf verifikasi| D[confirmed]
+    C -->|staf tolak| R[rejected]
+    D -->|check-in: start_date <= hari ini| V[converted<br/>kontrak + tagihan pertama]
+    D -->|dibatalkan staf| X
+```
+
+**Aturan utama:**
+
+- Tamu memilih unit, tanggal mulai, dan durasi dalam satuan siklus sewa unit (bulanan/tahunan, tanpa prorata).
+- Total sewa = harga per siklus × durasi. **DP** = nominal tetap (`fixed`) atau persentase (`percent`) dari harga sewa periode pertama, maksimal sebesar sewa periode pertama.
+- Selama `pending_payment`, slot ditahan sampai `expires_at` (default 60 menit; dapat diatur per properti, 5–10.080 menit). Command `bookings:expire` (tiap 5 menit) mengubah hold yang lewat waktu menjadi `expired`.
+- Setelah tamu mengirim bukti DP, status menjadi `waiting_verification` dan hold tidak lagi kedaluwarsa otomatis sampai staf memutuskan.
+- Verifikasi DP dapat dilakukan staf dengan izin `bookings.verify` **atau** `payments.verify`:
+  - **Verifikasi** → booking `confirmed`.
+  - **Tolak** dengan alasan → booking `rejected`, slot dilepas, tamu dapat melihat alasan di halaman booking.
+- **Konversi / check-in** hanya untuk booking `confirmed` dengan `start_date <= hari ini`. Sistem membuat/menautkan data penghuni berdasarkan email, membuat kontrak (`tenancies.booking_id` unik), membuat tagihan pertama (sewa satu periode), mengalokasikan pembayaran DP terverifikasi ke tagihan tersebut (`payments.invoice_id`), lalu menandai booking `converted`. Tagihan periode berikutnya dibuat oleh scheduler.
+- **Anti-overbooking:** ketersediaan unit diperiksa terhadap kontrak aktif dan booking berstatus `pending_payment` (belum kedaluwarsa), `waiting_verification`, dan `confirmed` di dalam transaksi database dengan `lockForUpdate` pada unit. Kontrak aktif tanpa `end_date` memblokir semua tanggal mulai setelah `start_date` kontrak.
+- Unit berstatus operasional `maintenance`/`inactive`, properti yang tidak publish, atau properti dengan `booking_enabled = false` tidak dapat dibooking.
+
+Status booking: `pending_payment`, `waiting_verification`, `confirmed`, `rejected`, `expired`, `cancelled`, `converted`.
+
+> Tangkapan layar: [`04-booking-dp.jpg`](screenshots/04-booking-dp.jpg).
+
+## 4. Pembayaran
+
+### 4.1 Transfer bank manual
+- Tamu/penghuni mentransfer ke rekening resmi properti lalu mengunggah bukti (JPG/PNG/PDF, maks. 5 MB).
+- Bukti disimpan di disk **privat** (`storage/app/private/payment-proofs`) dan hanya dapat dilihat pengguna berizin melalui route terautentikasi.
+- Staf memeriksa bukti dan menekan **Verifikasi** atau **Tolak** (dengan alasan).
+
+### 4.2 QRIS nominal dinamis
+Setiap properti dapat memiliki **satu QRIS statis merchant** yang dikelola owner di menu **QRIS**.
+
+```mermaid
+flowchart LR
+    S[QRIS statis merchant<br/>payload TLV] -->|validasi struktur + CRC16| E[Disimpan terenkripsi<br/>APP_KEY]
+    E -->|tagihan / DP| G[Generate payload dinamis<br/>01=12, tag 54 nominal,<br/>hapus 55-57, CRC baru]
+    G --> R[Render QR SVG]
+    R --> B[Pembayar scan & bayar<br/>nominal otomatis terisi]
+    B --> U[Unggah bukti<br/>payments = pending]
+    U --> V[Staf verifikasi manual]
+```
+
+- Owner dapat **menempel payload** QRIS atau **mengunggah gambar QRIS** (dibaca di browser memakai `jsqr` lewat canvas).
+- Sebelum disimpan server memvalidasi TLV root, tag wajib (`00`, `52`, `53 = 360`, `58`, `59`, `60`, `63`), dan CRC16-CCITT-FALSE (4 hex uppercase). Spasi di dalam nilai TLV (mis. nama merchant "Kos Melati Jaya") dipertahankan.
+- Payload statis disimpan terenkripsi (cast `encrypted`) dan **tidak pernah dikirim ke frontend, log, atau non-owner**. Halaman QRIS owner hanya menampilkan merchant, kota, NMID, dan status validasi.
+- Saat pembayaran, `QrisPayloadService::generateDynamic()` membuat payload dinamis: tag `01` di-set `12`, tag `55–57` dihapus, tag `54` diisi nominal bulat rupiah, tag root diurutkan, lalu CRC tag `63` dihitung ulang. Nominal QRIS = **DP booking** atau **sisa tagihan**.
+- Menu QRIS menyediakan **Preview** nominal untuk menguji hasil sebelum dipakai (hanya mengembalikan nominal, POI, CRC, dan gambar data-URI SVG).
+- QRIS dapat diaktifkan/nonaktifkan per properti. Jika QRIS tidak aktif/tidak ada, metode QRIS tidak muncul dan pembayar memakai transfer bank.
+- **Konfirmasi tetap manual:** tidak ada webhook/settlement otomatis. Staf wajib mencocokkan bukti dengan mutasi rekening/riwayat transaksi sebelum verifikasi.
+- **Batasan:** kompatibilitas modifikasi payload bergantung pada penerbit/dompet. Gunakan QRIS milik merchant sendiri dan **uji scan nyata** dengan nominal kecil sebelum go-live. Preview di halaman owner cocok untuk uji tersebut.
+
+### 4.3 Pembayaran tunai / manual
+Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifikasi (metode `cash`/`transfer`/`qris`) dari halaman detail tagihan, termasuk mengunggah bukti opsional.
+
+### 4.4 Aturan status pembayaran & tagihan
+- `payments.status`: `pending`, `verified`, `rejected`; `payments.method`: `qris`, `transfer`, `cash`.
+- Tagihan hanya boleh memiliki **satu pembayaran pending** pada satu waktu.
+- Penghuni hanya dapat mengirim bukti sebesar **sisa tagihan**; kelebihan/kekurangan ditolak atau menunggu verifikasi staf.
+- `invoices.status`: `unpaid`, `partial`, `paid`, `cancelled`. **Terlambat** adalah status turunan: `due_date < hari ini` dan status `unpaid`/`partial`.
+- `paid_amount` tagihan = total pembayaran `verified` yang terhubung ke invoice. Verifikasi/pending pembayaran booking yang sedang `waiting_verification` otomatis mengubah status booking.
+- Pembayaran yang ditolak menampilkan alasan penolakan di portal/halaman booking; pengguna dapat mengunggah bukti baru.
+
+> Tangkapan layar: [`12-pembayaran.jpg`](screenshots/12-pembayaran.jpg), [`11-detail-tagihan.jpg`](screenshots/11-detail-tagihan.jpg), [`15-qris.jpg`](screenshots/15-qris.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg).
+
+## 5. Properti & Unit
+
+**Properti** (`properties`):
+- Jenis: `kos`, `kontrakan`, `campuran`; nama, slug unik, deskripsi, alamat, kota, provinsi, kode pos, WhatsApp, titik peta (latitude/longitude), urutan tampil.
+- Foto cover + galeri (hingga 8 foto; JPG/PNG/WebP maks. 4 MB per file), fasilitas properti (many-to-many).
+- Publikasi (`is_published`) dan pengaturan booking per properti: `booking_enabled`, `booking_hold_minutes`, `dp_type` (`fixed`/`percent`), `dp_value`.
+- Hapus properti hanya owner. Edit properti dapat didelegasikan ke staf lewat izin `properties.update`; membuat/menghapus properti khusus owner.
+
+**Unit** (`units`):
+- Nama, tipe sewa (`per_room` atau `whole_unit`), siklus tagihan (`monthly`/`yearly`), harga, deposit, luas (m²), kapasitas, deskripsi, fasilitas, urutan.
+- Status operasional: `active`, `maintenance`, `inactive`. **Hunian/ketersediaan dihitung dari kontrak & booking**, bukan dari kolom status.
+- Satu unit tidak boleh memiliki dua kontrak aktif yang tumpang tindih.
+
+## 6. Penghuni & Kontrak
+
+- **Penghuni** (`tenants`): nama, telepon, email, nomor identitas, alamat, catatan, properti asal. Dapat dihubungkan ke akun portal (`user_id`); owner/staf berizin `tenants.manage` dapat mengirim undangan aktivasi portal (tautan berlaku 7 hari).
+- **Kontrak** (`tenancies`): properti, unit, penghuni, tanggal mulai, tanggal akhir (opsional), siklus & harga sewa, deposit, status (`active`, `ended`, `cancelled`), catatan, `booking_id` bila berasal dari booking.
+- Mengakhiri kontrak: `end_date` = hari ini, `ended_at` diisi, status → `ended`, dan tagihan belum dibayar yang periodenya dimulai **setelah hari ini** dibatalkan otomatis.
+
+> Tangkapan layar: [`08-properti.jpg`](screenshots/08-properti.jpg), [`10-tagihan.jpg`](screenshots/10-tagihan.jpg).
+
+## 7. Tagihan & Pengingat
+
+- Nomor tagihan unik, periode `period_start` s.d. `period_end` (inklusif), jatuh tempo = `period_start`.
+- **Generator otomatis** (`BillingService`, command `invoices:generate` harian 01:00): membuat tagihan periode berikutnya dengan jendela **H-7** untuk kontrak bulanan dan **H-30** untuk kontrak tahunan; idempoten (unique `tenancy_id + period_start`).
+- Tombol **Generate tagihan** di menu Tagihan menjalankan proses yang sama secara manual.
+- Tagihan dapat dibatalkan (kecuali sudah ada pembayaran terverifikasi) dan tagihan belum bayar dapat dibatalkan saat kontrak diakhiri.
+- **Pengingat email** (`reminders:send` harian 08:00): H-3 sebelum jatuh tempo, pada hari jatuh tempo, dan setelah lewat jatuh tempo (diulang tiap 7 hari selama belum lunas). Penanda disimpan di kolom `reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at`.
+
+## 8. Pengeluaran
+
+- Kategori pengeluaran dapat ditambah (unik per nama): Listrik, Air, Internet, Kebersihan, Perbaikan, Gaji & Honor, Perlengkapan, Pajak & Retribusi, Lainnya (default seeder).
+- Pengeluaran mencatat properti, kategori, tanggal, nominal, deskripsi, bukti opsional (JPG/PNG/PDF maks. 5 MB, privat), dan pembuat.
+- Filter berdasarkan properti, kategori, dan rentang tanggal. Total filter & bulan berjalan ditampilkan di ringkasan.
+
+> Tangkapan layar: [`13-pengeluaran.jpg`](screenshots/13-pengeluaran.jpg).
+
+## 9. Laporan
+
+Semua laporan mengikuti prinsip **berbasis kas** dan dibatasi pada properti yang dapat diakses pengguna. Izin `reports.finance` diperlukan untuk angka keuangan/laba-rugi; `reports.view` untuk laporan non-finansial (hunian, booking) dan ringkasan dasar.
+
+| Tab | Isi |
+| --- | --- |
+| **Keuangan** | Ringkasan pemasukan (kas), pengeluaran, laba-rugi kas, piutang belum lunas, DP booking diterima, pendapatan sewa (`pemasukan − DP`), pembayaran menunggu verifikasi, total piutang tercatat; arus kas bulanan; pemasukan per metode; rincian pemasukan (pembayaran terverifikasi); pengeluaran per kategori; daftar piutang & umur tunggakan; rincian pengeluaran |
+| **Hunian & Booking** | Total unit, unit aktif, terisi, tersedia, maintenance, nonaktif, tingkat hunian per properti; ringkasan booking per status |
+| **Audit Staf** (owner) | Log aktivitas: waktu, pengguna, properti, aksi, deskripsi |
+
+**Rumus penting:**
+- **Pemasukan** = total `payments` berstatus `verified` berdasarkan tanggal bayar (`paid_at`) dalam periode.
+- **DP** = pembayaran terverifikasi yang terkait booking (`booking_id != null`), dihitung **sekali** saat diterima. Saat booking dikonversi dan DP dialokasikan ke tagihan, DP **tidak** dihitung lagi sebagai pemasukan sewa.
+- **Pendapatan sewa** = pemasukan − DP diterima.
+- **Pengeluaran** = total `expenses` pada rentang tanggal.
+- **Laba-rugi kas** = pemasukan − pengeluaran.
+- **Umur tunggakan** dikelompokkan `1–30 hari`, `31–60 hari`, `> 60 hari` (yang belum jatuh tempo masuk kelompok "Belum jatuh tempo" pada ringkasan laporan).
+- Filter properti hanya menampilkan properti yang dapat diakses pengguna; staf non-owner tidak dapat membuka `/manage/properti/baru`, `/manage/staf`, `/manage/qris`, atau `/manage/pengaturan`.
+
+**Ekspor:** CSV delimiter `;` + BOM UTF-8 (langsung rapi di Excel) untuk pemasukan, pengeluaran, piutang, serta hunian & booking; tombol **Cetak** memakai dialog cetak browser (bisa disimpan sebagai PDF).
+
+> Tangkapan layar: [`14-laporan.jpg`](screenshots/14-laporan.jpg).
+
+## 10. Portal Penghuni
+
+- **Dashboard**: ringkasan total belum dibayar, tagihan terlambat, pembayaran menunggu verifikasi, total sudah dibayar, info kontrak aktif, tagihan terbaru, dan pembayaran terbaru.
+- **Tagihan**: daftar & detail tagihan (lunas/belum/terlambat), tombol cetak, QRIS dinamis + rekening bank, form kirim bukti (metode QRIS/transfer + catatan + file), serta riwayat pembayaran.
+- **Pembayaran**: seluruh riwayat pembayaran beserta status, tanggal kirim/verifikasi, dan alasan penolakan.
+- Hanya data milik penghuni yang bersangkutan (berdasarkan `tenants.user_id`) yang dapat diakses.
+
+> Tangkapan layar: [`18-portal.jpg`](screenshots/18-portal.jpg), [`19-portal-tagihan.jpg`](screenshots/19-portal-tagihan.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg), [`21-portal-riwayat.jpg`](screenshots/21-portal-riwayat.jpg).
+
+## 11. Multi-Staf & Izin
+
+Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (`preset`, `permissions` JSON opsional, `status`). Staf hanya bisa melihat data properti yang ditugaskan.
+
+| Izin granular | Label | Admin Properti | Operasional | Keuangan |
+| --- | --- | :---: | :---: | :---: |
+| `properties.update` | Ubah data properti | ✅ | ✅ | — |
+| `units.manage` | Kelola kamar/unit | ✅ | ✅ | — |
+| `tenants.manage` | Kelola penghuni | ✅ | ✅ | — |
+| `tenancies.manage` | Kelola kontrak sewa | ✅ | ✅ | — |
+| `bookings.view` | Lihat booking | ✅ | ✅ | ✅ |
+| `bookings.manage` | Kelola booking & check-in | ✅ | ✅ | — |
+| `bookings.verify` | Verifikasi DP booking | ✅ | — | ✅ |
+| `inquiries.manage` | Kelola prospek | ✅ | ✅ | — |
+| `invoices.manage` | Kelola tagihan | ✅ | — | ✅ |
+| `payments.verify` | Verifikasi pembayaran | ✅ | — | ✅ |
+| `payments.record` | Catat pembayaran manual | ✅ | — | ✅ |
+| `expenses.manage` | Kelola pengeluaran | ✅ | — | ✅ |
+| `reports.view` | Lihat laporan dasar | ✅ | ✅ | ✅ |
+| `reports.finance` | Lihat laporan keuangan & laba-rugi | ✅ | — | ✅ |
+
+- Izin setiap staf dapat **disesuaikan per properti** (toggle granular) saat mengundang atau mengedit penugasan.
+- **Khusus owner** (`role = manager`): mengelola staf & penugasan, membuat/menghapus properti, mengatur rekening bank, mengatur QRIS, melihat audit staf, dan mengubah pengaturan situs. Staf yang membuka URL khusus owner akan diarahkan kembali ke dashboard (permintaan JSON → 403).
+- Catatan perilaku: staf **Operasional** dapat melihat daftar & bukti pembayaran propertinya secara read-only (karena memiliki `bookings.view`), tetapi tombol/aksi verifikasi ditolak backend. Staf **Keuangan** tidak melihat menu Unit (tidak memiliki `units.manage`).
+- Audit log mencatat aksi penting (pembayaran diverifikasi/ditolak, booking, tagihan, pengeluaran, staf, QRIS, pengaturan, dsb.) dengan pengguna, properti, dan waktu.
+
+> Tangkapan layar: [`16-staf.jpg`](screenshots/16-staf.jpg).
+
+## 12. Pengaturan Situs & Rekening
+
+- **Identitas situs** (khusus owner): nama situs/brand, tagline, deskripsi, nomor WhatsApp utama, alamat, catatan footer. Perubahan langsung berlaku di website publik & judul halaman.
+- **Rekening bank resmi** per properti: nama bank, nomor rekening, atas nama, status aktif. Hanya rekening aktif yang tampil di website publik dan halaman pembayaran. Owner dapat menambah, mengubah, menghapus, dan menonaktifkan rekening.
+
+> Tangkapan layar: [`17-pengaturan.jpg`](screenshots/17-pengaturan.jpg).
+
+## 13. Prospek (Inquiry)
+
+- Form "Tanya / ingin survei" di halaman detail properti menyimpan prospek (nama, telepon, email, properti, unit opsional, pesan).
+- Staf dengan `inquiries.manage` dapat melihat daftar prospek, mengubah status (`new`, `contacted`, `closed`), membuka chat WhatsApp (`wa.me`), dan menghapus prospek.
+
+## 14. Notifikasi & Scheduler
+
+| Kejadian | Penerima | Keterangan |
+| --- | --- | --- |
+| Undangan staf / portal penghuni | Email tujuan | Tautan aktivasi juga ditampilkan di dashboard (flash `invite_url`) untuk disalin manual bila email belum aktif |
+| Pembayaran DP booking diverifikasi / ditolak | Tamu (`guest_email`) | Disertai alasan penolakan |
+| Pembayaran tagihan diverifikasi / ditolak | Penghuni | Disertai alasan penolakan |
+| Booking dibatalkan / kedaluwarsa | Tamu | Info alasan pembatalan atau batas waktu hold yang terlewat |
+| Booking terkonfirmasi menjadi kontrak (check-in) | Penghuni | Info kontrak & periode sewa |
+| Kontrak berakhir | Penghuni | Dikirim saat kontrak diakhiri |
+| Tagihan baru | Penghuni | Dikirim oleh command `invoices:generate` (scheduler) |
+| Pengingat tagihan | Penghuni | H-3, H, dan overdue (diulang tiap 7 hari) |
+
+Pembuatan booking baru tidak mengirim email (tamu langsung melihat halaman status booking berisi kode booking dan hitung mundur); email baru dikirim saat ada keputusan/kejadian penting di atas.
+
+Email dikirim lewat `notify_email()` (Laravel Notification `AppMailNotification`) dan kegagalan pengiriman dicatat ke log tanpa menggagalkan proses. Di lokal `MAIL_MAILER=log`.
+
+Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
+
+| Command | Jadwal | Fungsi |
+| --- | --- | --- |
+| `bookings:expire` | `*/5 * * * *` | Hold booking kedaluwarsa → `expired` |
+| `invoices:generate` | `0 1 * * *` | Generate tagihan periode berikutnya |
+| `reminders:send` | `0 8 * * *` | Kirim pengingat tagihan |
+| `queue:work --stop-when-empty --tries=3` | tiap menit | Proses antrean email/notifikasi |
+
+## 15. Keamanan
+
+- **Enkripsi payload QRIS** menggunakan `APP_KEY`; payload tidak pernah diekspos ke non-owner.
+- **File privat**: bukti pembayaran & kuitansi pengeluaran di `storage/app/private`, diakses lewat route dengan pengecekan izin properti.
+- **Rate limit**: login 10/menit, aktivasi undangan 10/menit, form publik (pertanyaan 10/menit, booking 12/menit, bayar 10/menit, batal tanpa limit khusus).
+- **Otorisasi berlapis**: middleware `role`, pengecekan `AccessService::authorize()` per properti + izin granular, validasi kepemilikan data untuk penghuni. Pengecekan izin dilakukan **sebelum** validasi field pada aksi tulis agar pengguna tanpa izin selalu mendapat 403.
+- **Password** di-hash (cast `hashed`); token undangan acak 64 karakter, berlaku 7 hari, dan hanya dapat dipakai sekali.
+- **CSRF** Laravel aktif untuk semua form; request Inertia memakai meta `csrf-token`.
+
+## 16. Batasan Saat Ini & Rencana Pengembangan
+
+**Batasan:**
+- Tidak ada integrasi payment gateway/QRIS API resmi — QRIS dimodifikasi dari payload statis merchant dan konfirmasi selalu manual.
+- WhatsApp hanya berupa tautan `wa.me` (tanpa pengiriman otomatis/API).
+- Hanya Rupiah & bahasa Indonesia; tanpa multi-currency/multi-bahasa.
+- Laporan berbasis kas (bukan akrual); ekspor baru CSV + cetak, belum XLSX/PDF server-side.
+- Tanggal sewa dihitung per siklus penuh tanpa prorata.
+- Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
+- Kompatibilitas QRIS dinamis bergantung pada penerbit/dompet — wajib diuji scan nyata sebelum dipakai produksi.
+
+**Ide pengembangan lanjutan:**
+- Ekspor XLSX/PDF server-side, laporan arus kas per metode, dan grafik tren.
+- Pengingat via WhatsApp (tautan manual) atau template pesan otomatis.
+- Uji browser E2E otomatis (Playwright/Dusk) dan audit aksesibilitas.
+- Dukungan multi-bahasa dan format tanggal/uang lain.
+- Integrasi payment gateway resmi (opsional) dengan tetap mempertahankan verifikasi manual.

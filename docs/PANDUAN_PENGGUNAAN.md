@@ -1,0 +1,370 @@
+# Panduan Penggunaan Herakos
+
+Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, **Penghuni**, dan **Pengunjung**. Untuk penjelasan konsep & aturan bisnis, lihat [`FITUR.md`](FITUR.md).
+
+## 1. Peran & Halaman Penting
+
+| Peran | Halaman awal setelah login | Fitur utama |
+| --- | --- | --- |
+| Owner / Manager | `/manage` | Semua fitur + staf, rekening, QRIS, pengaturan situs, audit |
+| Staf (per properti) | `/manage` | Operasional / keuangan sesuai preset & izin yang diberikan |
+| Penghuni | `/portal` | Tagihan, pembayaran, riwayat pembayaran |
+| Pengunjung | `/` | Cari properti, tanya, booking online & bayar DP tanpa akun |
+
+**Akun demo** (hasil `php artisan migrate:fresh --seed`, kata sandi `password`):
+
+| Peran | Email |
+| --- | --- |
+| Owner | `owner@herakos.test` |
+| Staf Operasional (Kos Melati Jaya) | `operasional@herakos.test` |
+| Staf Keuangan (Kos Melati Jaya & Griya Asri Kontrakan) | `keuangan@herakos.test` |
+| Penghuni (Budi Santoso, Kos Melati Jaya) | `penghuni@herakos.test` |
+
+| Halaman | Path |
+| --- | --- |
+| Website publik | `/` dan `/properti` |
+| Masuk / keluar | `/masuk` · tombol **Keluar** di sidebar |
+| Aktivasi undangan | `/undangan/{token}` |
+| Dashboard pengelola | `/manage` |
+| Portal penghuni | `/portal` |
+| Profil & ubah kata sandi | `/profil` |
+
+## 2. Masuk, Profil, dan Keluar
+
+![Halaman masuk Herakos](screenshots/05-masuk.jpg)
+
+1. Buka `/masuk`, isi email & kata sandi, lalu klik **Masuk** (centang **Ingat saya** opsional).
+2. Owner & staf diarahkan ke `/manage`; penghuni ke `/portal`. Pengguna yang sudah login dan membuka `/masuk` akan langsung diarahkan ke dashboard sesuai perannya.
+3. Buka **Profil** di kiri bawah sidebar untuk mengubah nama, email, nomor telepon, atau kata sandi.
+4. Klik **Keluar** untuk mengakhiri sesi.
+
+> Lupa kata sandi belum tersedia sebagai fitur mandiri — minta owner (untuk staf) atau pengelola (untuk penghuni) mengirim ulang undangan aktivasi, atau minta bantuan admin server untuk reset.
+
+---
+
+## 3. Panduan Owner
+
+### 3.1 Mengatur identitas situs & rekening bank
+
+![Pengaturan situs dan rekening](screenshots/17-pengaturan.jpg)
+
+1. Buka **Pengaturan** (hanya owner).
+2. Isi **Identitas situs**: nama situs/brand, tagline, deskripsi, nomor WhatsApp utama (format `08xx` atau `628xx`), alamat, dan catatan footer → **Simpan pengaturan**. Perubahan langsung berlaku di website publik dan judul halaman.
+3. Di panel **Rekening bank resmi**, pilih properti → **+ Rekening** → isi nama bank, nomor rekening, atas nama → simpan. Rekening dapat dinonaktifkan/diaktifkan, diubah, atau dihapus. Hanya rekening **aktif** yang tampil ke publik dan di halaman pembayaran.
+
+### 3.2 Menambah properti
+
+1. Buka **Properti → + Tambah properti** (atau `/manage/properti/baru`).
+2. Lengkapi **Nama properti**, **Jenis** (Kos / Kontrakan / Kos & Kontrakan), **Deskripsi**, **Alamat lengkap**, **Kota/Kabupaten**, **Provinsi**, **Kode pos**, **WhatsApp** (kosongkan untuk memakai nomor utama di Pengaturan), **Latitude/Longitude** (opsional, untuk tombol peta), dan **Urutan tampil**.
+3. Unggah **Sampul (cover)** dan **Foto tambahan** (maks. 8; JPG/PNG/WebP maks. 4 MB per file).
+4. Bagian **Publikasi & booking**:
+   - centang **Tampilkan di website publik** agar properti muncul di katalog;
+   - centang **Aktifkan booking online** agar tombol booking tampil;
+   - atur **Batas waktu pembayaran DP (menit)** (5–10.080, default 60);
+   - pilih **Tipe DP**: nominal tetap (**fixed**) atau persentase (**percent**) dari sewa periode pertama, lalu isi nilainya.
+5. Klik **Simpan & lanjut tambah unit** (saat membuat baru) atau **Simpan perubahan** (saat mengedit).
+6. Setelah tersimpan, buka tab **Unit** (menu Unit) untuk menambah kamar/rumah dan atur **Fasilitas properti** melalui halaman edit properti.
+
+> Menghapus properti hanya dapat dilakukan owner. Data yang sudah memiliki kontrak/tagihan sebaiknya dinonaktifkan (unpublish) daripada dihapus.
+
+### 3.3 Mengelola unit
+
+1. Buka menu **Unit**, gunakan filter properti di kanan atas bila perlu.
+2. Klik **+ Tambah unit** (atau **Tambah unit**): pilih properti, isi nama unit (mis. "Kamar A1"), tipe sewa (**Per kamar** / **Rumah utuh**), siklus tagihan (**Bulanan** / **Tahunan**), harga, deposit, luas, kapasitas, deskripsi, fasilitas, dan **status operasional**:
+   - **Aktif** — dapat disewakan & dibooking;
+   - **Maintenance** — tidak bisa dibooking, tetap terhitung sebagai unit;
+   - **Nonaktif** — tidak dipakai.
+3. Kolom **Status hunian** dihitung otomatis dari kontrak aktif dan booking yang masih berlaku (bukan dari status operasional).
+
+### 3.4 Mengundang staf & mengatur izin
+
+![Kelola staf dan penugasan](screenshots/16-staf.jpg)
+
+1. Buka **Staf → + Tambah staf**.
+2. Isi nama, email, nomor WhatsApp.
+3. Pada **Penugasan properti & izin**, tambahkan properti yang dikelola, pilih **preset**:
+   - **Admin Properti** — seluruh izin operasional & keuangan pada properti tersebut;
+   - **Operasional** — unit, penghuni, kontrak, booking (lihat/kelola, tanpa verifikasi pembayaran), prospek, laporan dasar;
+   - **Keuangan** — booking (lihat & verifikasi DP), tagihan, verifikasi pembayaran, catat pembayaran manual, pengeluaran, laporan keuangan.
+4. Sesuaikan toggle izin granular bila perlu, lalu simpan.
+5. Sistem membuat akun staf dan mengirim tautan aktivasi (berlaku 7 hari). **Tautan undangan juga muncul di kotak biru di atas halaman** — salin dan kirim manual via WhatsApp bila email belum dikonfigurasi (mailer `log`).
+6. Staf membuka tautan `/undangan/{token}`, membuat kata sandi, lalu bisa masuk.
+7. Gunakan **Edit & izin** untuk mengubah penugasan, **Kirim ulang** untuk mengirim ulang undangan yang kedaluwarsa, atau **Hapus** untuk mencabut akses staf.
+
+> Hanya owner yang dapat mengelola staf. Staf yang mencoba membuka `/manage/staf`, `/manage/qris`, `/manage/pengaturan`, atau `/manage/properti/baru` akan dikembalikan ke dashboard.
+
+### 3.5 Menyiapkan QRIS dinamis
+
+![Kelola QRIS dinamis](screenshots/15-qris.jpg)
+
+1. Buka **QRIS** (hanya owner). Setiap properti dapat memiliki satu QRIS statis merchant.
+2. Pada kartu properti, klik **Perbarui QRIS** (atau tombol tambah bila belum ada).
+3. Isi dengan salah satu cara:
+   - **Unggah gambar QRIS statis** dari bank/PJP (JPG/PNG/WebP) — gambar dibaca otomatis di browser memakai `jsqr`; atau
+   - **Tempel payload QRIS** (string TLV) secara utuh.
+4. Setelah payload terbaca, periksa informasi merchant (nama, kota, NMID) → simpan. Server memvalidasi struktur TLV + CRC16 sebelum menyimpan payload dalam bentuk terenkripsi.
+5. Gunakan panel **Preview QRIS dinamis**: masukkan nominal (mis. `1000000`) → **Preview** → QR dinamis tampil dengan nominal terisi otomatis. **Uji scan dengan aplikasi dompet/bank** memakai nominal kecil sebelum mengaktifkan.
+6. **Nonaktifkan/Aktifkan** kapan saja; **Hapus** untuk menghapus QRIS properti.
+7. Pembayaran masuk tetap diverifikasi manual oleh staf — tidak ada settlement otomatis. Bila QRIS tidak aktif, pembayar memakai transfer bank.
+
+> Jangan memakai QRIS milik orang lain. Kompatibilitas QRIS dinamis berbeda antar penerbit/dompet — selalu lakukan uji scan nyata. Jangan mengganti `APP_KEY` setelah QRIS tersimpan.
+
+### 3.6 Menambah penghuni & kontrak
+
+1. **Penghuni → + Tambah penghuni**: pilih properti asal, isi nama, email, nomor WhatsApp, NIK, alamat asal, kontak darurat, catatan → simpan.
+2. Klik ikon **Undang ke portal** pada baris penghuni untuk membuat akun portal dan mengirim tautan aktivasi (tautan juga muncul di flash). Penghuni yang sudah aktif ditandai **Aktif**.
+3. **Kontrak → + Buat kontrak**: pilih properti, unit, penghuni, tanggal mulai, tanggal akhir (opsional), siklus & harga sewa, deposit, catatan → simpan. Sistem menolak kontrak yang tumpang tindih pada unit yang sama.
+4. Buka **Detail kontrak** untuk melihat tagihan terkait. Tombol **Akhiri kontrak** mengisi tanggal akhir = hari ini, mengubah status menjadi `ended`, dan membatalkan tagihan belum dibayar yang periodenya dimulai setelah hari ini.
+
+> Kontrak juga dapat terbentuk otomatis dari **check-in booking** (lihat 3.7). Penghuni dengan email yang sama akan ditautkan.
+
+### 3.7 Menangani booking online
+
+![Daftar booking online](screenshots/09-booking.jpg)
+
+1. Buka **Booking**. Gunakan pencarian (kode booking, nama, email, nomor HP) dan filter properti/status.
+2. Setiap kartu menampilkan status, data tamu, properti & unit, tanggal sewa, total sewa, DP, sisa saat check-in, batas bayar, catatan, serta tautan **Halaman tamu** dan **WhatsApp**.
+3. Untuk booking `waiting_verification`: periksa **Pembayaran DP** di kartu tersebut atau buka menu **Pembayaran** → lihat **Bukti** → klik **Verifikasi** (booking menjadi `confirmed`) atau **Tolak** dengan alasan (booking menjadi `rejected`, slot dilepas, email dikirim ke tamu).
+4. **Batalkan** untuk membatalkan booking (`pending_payment`/`confirmed`) dengan alasan.
+5. **Check-in / konversi** tersedia untuk booking `confirmed` ketika `start_date <= hari ini`. Aksi ini membuat/menautkan penghuni, membuat kontrak, membuat tagihan periode pertama, mengalokasikan DP terverifikasi ke tagihan tersebut, dan mengubah booking menjadi `converted`.
+6. Booking `pending_payment` yang melewati batas waktu otomatis menjadi `expired` (scheduler tiap 5 menit; tamu juga melihat status kedaluwarsa saat membuka halaman booking).
+
+### 3.8 Mengelola tagihan
+
+![Daftar tagihan](screenshots/10-tagihan.jpg)
+
+1. Buka **Tagihan** untuk melihat ringkasan total piutang, piutang terlambat, jumlah tagihan, serta daftar tagihan (cari/filter properti & status).
+2. Klik **Generate tagihan** untuk membuat tagihan periode berikutnya secara manual (aturan H-7 bulanan / H-30 tahunan; aman diulang).
+3. Buka detail tagihan (klik nomor tagihan) untuk:
+   - melihat rincian periode, jatuh tempo, sisa pembayaran, dan riwayat pembayaran;
+   - **Verifikasi/Tolak** pembayaran pending;
+   - **Catat pembayaran** manual (nominal, metode tunai/transfer/QRIS, tanggal bayar, catatan, bukti opsional) — langsung tercatat terverifikasi;
+   - **Cetak** tagihan;
+   - **Batalkan tagihan ini** (hanya jika belum ada pembayaran terverifikasi).
+
+![Detail tagihan dan verifikasi pembayaran](screenshots/11-detail-tagihan.jpg)
+
+### 3.9 Memverifikasi pembayaran
+
+![Daftar pembayaran](screenshots/12-pembayaran.jpg)
+
+1. Buka **Pembayaran**; gunakan filter properti/status (**Menunggu verifikasi**, **Terverifikasi**, **Ditolak**).
+2. Klik **Bukti** untuk membuka file bukti di tab baru (disimpan privat, hanya bisa diakses pengguna berizin).
+3. Cocokkan nominal, tanggal, dan tujuan transfer dengan mutasi rekening/riwayat QRIS.
+4. Klik **Verifikasi** (pembayaran `verified`, status tagihan/booking diperbarui, email dikirim) atau **Tolak** dengan alasan (pengguna dapat mengunggah bukti baru).
+5. Pembayaran yang sudah diverifikasi/ditolak tidak dapat diproses ulang.
+
+> Staf dengan izin `payments.record` dapat mencatat pembayaran manual dari detail tagihan. Staf **Operasional** hanya dapat melihat daftar & bukti pembayaran properti yang ditugaskan (read-only, tanpa tombol aksi).
+
+### 3.10 Mencatat pengeluaran
+
+![Daftar pengeluaran](screenshots/13-pengeluaran.jpg)
+
+1. Buka **Pengeluaran**.
+2. Klik **+ Kategori baru** bila perlu menambah kategori (mis. "Perawatan AC").
+3. Klik **+ Catat pengeluaran**: pilih properti, kategori, tanggal, nominal, deskripsi, bukti opsional (JPG/PNG/PDF maks. 5 MB) → simpan.
+4. Filter berdasarkan properti, kategori, dan rentang tanggal; klik ikon pensil untuk mengedit atau tempat sampah untuk menghapus.
+
+### 3.11 Membaca & mengekspor laporan
+
+![Laporan keuangan](screenshots/14-laporan.jpg)
+
+1. Buka **Laporan**. Atur **Dari tanggal**, **Sampai tanggal**, dan **Properti** (atau semua properti yang dapat diakses) → **Tampilkan**.
+2. Tab **Keuangan** menampilkan kartu ringkasan (pemasukan kas, pengeluaran, laba-rugi kas, piutang belum lunas, DP booking diterima, pendapatan sewa, pembayaran menunggu verifikasi, total piutang), arus kas bulanan, pemasukan per metode, rincian pemasukan, pengeluaran per kategori, daftar piutang & umur tunggakan, dan rincian pengeluaran.
+3. Tab **Hunian & Booking** menampilkan tabel hunian per properti (total/aktif/terisi/tersedia/maintenance/nonaktif/%), ringkasan booking per status, dan daftar booking pada periode.
+4. Tab **Audit Staf** (owner) menampilkan log aktivitas: waktu, pengguna, properti, dan deskripsi aksi.
+5. Tombol **Pemasukan (CSV)**, **Pengeluaran (CSV)**, **Piutang (CSV)**, **Hunian & Booking (CSV)** mengunduh laporan sesuai filter (delimiter `;`, siap dibuka di Excel). Tombol **Cetak** membuka dialog cetak browser (bisa disimpan sebagai PDF).
+
+> Ingat: laporan berbasis kas. DP dihitung sekali saat diterima; saat DP dialokasikan ke tagihan pertama, nilainya tidak dihitung lagi sebagai pemasukan sewa.
+
+### 3.12 Menindaklanjuti prospek (inquiry)
+
+1. Buka **Prospek** untuk melihat pertanyaan dari form "Tanya / ingin survei" di halaman properti.
+2. Ubah status: **Baru → Sudah dihubungi → Selesai**.
+3. Klik **WhatsApp** untuk membuka chat dengan template pesan; hapus prospek bila tidak relevan.
+
+### 3.13 Profil & keamanan akun
+
+Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata sandi (minimal 8 karakter, masukkan kata sandi saat ini). Gunakan kata sandi kuat dan jangan bagikan akun owner.
+
+---
+
+## 4. Panduan Staf
+
+Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi izinnya tidak muncul; akses langsung ke URL terlarang menghasilkan 403 atau diarahkan kembali ke dashboard.
+
+| Tugas | Admin Properti | Operasional | Keuangan |
+| --- | :---: | :---: | :---: |
+| Edit data properti | ✅ | ✅ | — |
+| Kelola unit | ✅ | ✅ | — |
+| Kelola penghuni & undangan portal | ✅ | ✅ | — |
+| Kelola kontrak & akhiri kontrak | ✅ | ✅ | — |
+| Lihat & kelola booking | ✅ | ✅ | Lihat saja |
+| Verifikasi DP booking | ✅ | — | ✅ |
+| Kelola prospek | ✅ | ✅ | — |
+| Lihat & kelola tagihan | ✅ | — | ✅ |
+| Verifikasi/tolak pembayaran | ✅ | — | ✅ |
+| Catat pembayaran manual | ✅ | — | ✅ |
+| Kelola pengeluaran | ✅ | — | ✅ |
+| Laporan dasar (hunian/booking) | ✅ | ✅ | ✅ |
+| Laporan keuangan & laba-rugi | ✅ | — | ✅ |
+| Staf, QRIS, pengaturan, rekening, audit | — | — | — |
+
+**Langkah umum staf:**
+1. Masuk di `/masuk` dengan email undangan → buat kata sandi → login.
+2. Selesaikan tugas harian dari dashboard: kotak kuning **pembayaran menunggu verifikasi** (jika berizin) dan **booking menunggu verifikasi DP**, tautan cepat ke antrean.
+3. Bila menerima booking baru, hubungi tamu via **WhatsApp** bila perlu, verifikasi bukti DP, lalu lakukan **check-in** pada hari mulai sewa.
+4. Bila ada bukti pembayaran masuk, periksa bukti dan mutasi sebelum **Verifikasi**.
+5. Bila ada kerusakan unit, ubah status unit menjadi **Maintenance** dan catat perbaikannya di **Pengeluaran**.
+
+> Staf tidak dapat mengubah rekening, QRIS, pengaturan situs, atau mengelola staf — hubungi owner untuk perubahan tersebut.
+
+---
+
+## 5. Panduan Penghuni
+
+### 5.1 Aktivasi akun portal
+1. Buka tautan undangan dari email/WhatsApp: `/undangan/{token}` (berlaku 7 hari, sekali pakai).
+2. Buat kata sandi (minimal 8 karakter) → **Aktifkan akun**.
+3. Masuk di `/masuk`; Anda akan diarahkan ke `/portal`.
+
+### 5.2 Melihat ringkasan & tagihan
+
+![Portal penghuni](screenshots/18-portal.jpg)
+
+- **Dashboard** menampilkan total belum dibayar, tagihan terlambat, pembayaran menunggu verifikasi, total sudah dibayar, info kontrak aktif, tagihan terbaru, dan pembayaran terbaru.
+- Menu **Tagihan** menampilkan seluruh tagihan beserta status: **Lunas**, **Belum bayar**, **Terlambat**, atau penanda **Menunggu verifikasi**.
+- Klik **Detail** pada tagihan untuk melihat rincian periode, jatuh tempo, sisa pembayaran, riwayat pembayaran, dan tombol **Cetak**.
+
+### 5.3 Membayar tagihan
+
+![Detail tagihan & form pembayaran](screenshots/20-portal-tagihan-bayar.jpg)
+
+1. Buka detail tagihan yang belum lunas.
+2. Pilih salah satu cara:
+   - **QRIS** — scan QR yang tampil memakai aplikasi bank/e-wallet yang mendukung QRIS; nominal sudah terisi otomatis sebesar **sisa tagihan**. Simpan bukti transaksi.
+   - **Transfer bank** — transfer tepat sebesar sisa tagihan ke salah satu rekening resmi yang tertera (salin nomor rekening dengan tombol **Salin**).
+3. Pada bagian **Kirim bukti pembayaran**: pilih metode (QRIS/Transfer), unggah bukti (JPG/PNG/PDF, maks. 5 MB), tambahkan catatan opsional → klik **Saya sudah bayar - kirim bukti**.
+4. Status tagihan tetap belum lunas sampai pengelola memverifikasi. Anda hanya dapat mengirim satu bukti dalam satu waktu.
+5. Jika bukti **ditolak**, alasan tampil di kartu pembayaran; unggah ulang bukti yang benar.
+6. Pantau riwayat di menu **Pembayaran** (status, tanggal kirim, tanggal verifikasi, dan alasan penolakan).
+
+![Riwayat pembayaran](screenshots/21-portal-riwayat.jpg)
+
+> Hanya bayar ke QRIS/rekening resmi yang tercantum di halaman ini. Bila ada tautan yang mencurigakan, hubungi pengelola terlebih dahulu.
+
+---
+
+## 6. Panduan Pengunjung (Tanpa Akun)
+
+### 6.1 Mencari properti
+
+![Katalog properti](screenshots/02-cari-properti.jpg)
+
+1. Buka `/properti` (atau **Cari Properti** di beranda).
+2. Gunakan filter kata kunci, jenis, kota, dan harga maksimum → **Cari**.
+3. Klik kartu properti untuk melihat detail: galeri, fasilitas, unit & harga, status ketersediaan, informasi DP, rekening, peta, dan tombol **Tanya via WhatsApp**.
+4. Punya pertanyaan? Isi form **Tertarik atau ingin survei?** di bagian bawah halaman detail; pengelola akan menindaklanjuti.
+
+![Unit & harga properti](screenshots/03b-detail-unit.jpg)
+
+### 6.2 Booking & membayar DP
+
+![Halaman status & pembayaran DP booking](screenshots/04-booking-dp.jpg)
+
+1. Pada unit yang berstatus **Tersedia**, klik **Booking unit ini**.
+2. Isi form booking: nama lengkap, email, nomor WhatsApp, tanggal mulai sewa, durasi (dalam satuan bulan/tahun sesuai siklus unit), catatan opsional → kirim.
+   - Unit tidak tersedia, tanggal bentrok, atau properti menonaktifkan booking akan ditolak dengan pesan yang jelas.
+3. Anda diarahkan ke halaman `/booking/{token}` (simpan tautannya — ini kunci akses booking tanpa akun). Halaman menampilkan kode booking, rincian biaya, **batas waktu pembayaran DP** (hitung mundur), nominal DP, serta sisa yang dibayar saat check-in.
+4. Bayar DP sebelum batas waktu:
+   - **QRIS dinamis** — scan QR; nominal DP terisi otomatis; atau
+   - **Transfer bank** — ke rekening resmi properti.
+5. Unggah bukti pembayaran DP pada bagian **Kirim bukti pembayaran DP**: pilih metode (QRIS/Transfer), unggah file (JPG/PNG/PDF, maks. 5 MB), tambahkan catatan → klik **Saya sudah bayar - kirim bukti**. Status berubah menjadi **Menunggu verifikasi**; slot tetap dipegang sampai staf memutuskan.
+6. Staf akan **memverifikasi** (status **Terkonfirmasi**, Anda menerima email) atau **menolak** (status **Ditolak** beserta alasan).
+7. Jika **batas waktu habis** sebelum bukti dikirim, booking otomatis **Kedaluwarsa** dan slot dilepas. Selama masih `Menunggu pembayaran`, Anda dapat menekan **Batalkan booking**.
+8. Saat hari check-in tiba, staf mencatat **check-in**: booking menjadi **Dikonversi** menjadi kontrak sewa, tagihan periode pertama terbit, dan DP Anda otomatis mengurangi tagihan tersebut. Sisa tagihan dapat dibayar lewat portal penghuni.
+
+---
+
+## 7. Arti Status
+
+**Booking**
+
+| Status | Arti |
+| --- | --- |
+| `pending_payment` (Menunggu pembayaran) | Slot ditahan sementara; tamu belum mengirim bukti DP |
+| `waiting_verification` (Menunggu verifikasi) | Bukti DP sudah dikirim, menunggu pemeriksaan staf |
+| `confirmed` (Terkonfirmasi) | DP terverifikasi; siap check-in pada tanggal mulai |
+| `rejected` (Ditolak) | DP ditolak staf; slot dilepas |
+| `expired` (Kedaluwarsa) | Batas waktu pembayaran terlewati |
+| `cancelled` (Dibatalkan) | Dibatalkan tamu atau staf |
+| `converted` (Dikonversi) | Sudah check-in dan menjadi kontrak sewa |
+
+**Tagihan**
+
+| Status | Arti |
+| --- | --- |
+| `unpaid` (Belum bayar) | Belum ada pembayaran terverifikasi |
+| `partial` (Sebagian) | Sudah ada pembayaran terverifikasi sebagian |
+| `paid` (Lunas) | Sisa tagihan Rp 0 |
+| `cancelled` (Dibatalkan) | Tagihan dibatalkan dan tidak ditagihkan |
+| *Terlambat* | Penanda turunan bila `due_date < hari ini` dan belum lunas |
+
+**Pembayaran**
+
+| Status | Arti |
+| --- | --- |
+| `pending` (Menunggu verifikasi) | Bukti sudah diunggah, belum diperiksa |
+| `verified` (Terverifikasi) | Disetujui staf dan dihitung sebagai pemasukan |
+| `rejected` (Ditolak) | Tidak disetujui; alasan ditampilkan ke pembayar |
+
+**Unit & kontrak**
+
+| Objek | Status |
+| --- | --- |
+| Unit (operasional) | `active` (aktif) · `maintenance` (perbaikan) · `inactive` (nonaktif) |
+| Unit (hunian, otomatis) | Tersedia · Terisi (kontrak aktif hari ini) · Terisi s.d. tanggal (booking terkonfirmasi) |
+| Kontrak | `active` · `ended` (diakhiri) · `cancelled` |
+
+---
+
+## 8. Rutinitas Operasional
+
+**Harian**
+- Periksa dashboard: pembayaran menunggu verifikasi & booking menunggu verifikasi DP.
+- Verifikasi/tolak bukti pembayaran setelah dicek ke mutasi rekening/riwayat QRIS.
+- Catat pengeluaran yang terjadi hari ini.
+
+**Saat ada booking baru**
+- Pantau daftar Booking; hubungi tamu via WhatsApp bila perlu.
+- Lakukan check-in/konversi pada tanggal mulai sewa setelah tamu datang.
+
+**Berkala (otomatis via scheduler)**
+- Hold booking kedaluwarsa (`bookings:expire` tiap 5 menit).
+- Generate tagihan periode berikutnya (`invoices:generate` harian 01:00).
+- Pengingat tagihan H-3, H, dan overdue (`reminders:send` harian 08:00).
+- Antrean email diproses (`queue:work --stop-when-empty` tiap menit).
+
+**Bulanan**
+- Tinjau laporan **Keuangan** (pemasukan, pengeluaran, laba-rugi, piutang & umur tunggakan) dan ekspor CSV untuk arsip.
+- Tinjau **Hunian & Booking**; tinjau **Audit Staf** (owner) bila perlu.
+- Cadangkan database dan folder `storage/app` (lihat [`DEPLOY_CPANEL.md`](DEPLOY_CPANEL.md)).
+
+---
+
+## 9. FAQ & Pemecahan Masalah Operasional
+
+| Pertanyaan / kendala | Jawaban |
+| --- | --- |
+| Tamu lupa tautan halaman booking | Minta kode booking/nama/email; cari di menu **Booking**, lalu buka **Halaman tamu** dari kartu booking. |
+| Tombol check-in tidak muncul | Hanya untuk booking `confirmed` dan tanggal mulai sudah tiba (`start_date <= hari ini`). Pastikan DP sudah diverifikasi. |
+| Metode QRIS tidak muncul di halaman bayar | QRIS properti belum ada atau nonaktif. Owner perlu mengisi QRIS di menu **QRIS** dan mengaktifkannya; sementara gunakan transfer bank. |
+| Bukti transfer sudah dikirim tapi status belum lunas | Status tetap belum lunas sampai staf menekan **Verifikasi** di menu **Pembayaran**/detail tagihan. |
+| Penghuni tidak bisa upload bukti | Masih ada pembayaran `pending` untuk tagihan tersebut, atau tagihan sudah lunas/dibatalkan. Tunggu keputusan staf atau periksa detail tagihan. |
+| QRIS ditolak saat disimpan | Payload tidak lengkap/CRC salah. Salin ulang payload resmi secara utuh atau unggah gambar QRIS; pastikan QRIS milik merchant sendiri. |
+| QRIS dinamis tidak bisa discan di dompet tertentu | Uji dengan nominal kecil dan coba dompet/bank lain; modifikasi payload statis bergantung pada penerbit. Gunakan transfer bank sebagai cadangan. |
+| Tautan undangan kedaluwarsa | Owner membuka **Staf** (atau **Penghuni**) → **Kirim ulang undangan**; tautan baru berlaku 7 hari. |
+| Kata sandi lupa | Belum ada reset mandiri. Owner dapat mengirim ulang undangan (akun yang belum aktif) atau minta admin mereset lewat server. |
+| Laporan tidak menampilkan angka keuangan | Akun staf membutuhkan izin `reports.finance` (preset Keuangan/Admin Properti); staf Operasional hanya melihat laporan dasar. |
+| Foto properti tidak tampil setelah pindah host | Jalankan `php artisan storage:link` dan pastikan `APP_URL` sesuai domain. |
+| Tagihan tidak bertambah otomatis | Pastikan Cron `php artisan schedule:run` berjalan tiap menit di server, atau klik **Generate tagihan** manual. |

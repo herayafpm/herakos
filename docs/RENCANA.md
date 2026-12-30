@@ -1,7 +1,7 @@
 # Herakos — Rencana, Status, dan Panduan Lanjutan
 
 > Dokumen ini adalah sumber utama untuk melanjutkan pekerjaan di sesi berikutnya.
-> Terakhir diperbarui: 2026-12-30 (implementasi, seed demo, pengujian, dan dokumentasi deploy selesai).
+> Terakhir diperbarui: 2026-12-30 (implementasi, rebranding Herakos + logo, dokumentasi open source + screenshot, dan perbaikan layout Inertia v3 selesai).
 
 ## 1. Ringkasan Proyek
 
@@ -183,9 +183,13 @@ tests/Unit/QrisPayloadServiceTest.php
 tests/Feature/                       BookingService, BillingService, PaymentService,
                                      ReportService, AccessControl, PublicSite,
                                      ManagerPanel, AuthAndPortal
-docs/RENCANA.md                      dokumen ini
+docs/FITUR.md                        dokumentasi fitur, aturan bisnis & matriks izin
+docs/PANDUAN_PENGGUNAAN.md           panduan pemakaian per peran (owner/staf/penghuni/pengunjung)
 docs/DEPLOY_CPANEL.md                panduan deploy cPanel/Cron/MySQL
-README.md                            ringkasan proyek, kredensial demo, cara menjalankan
+docs/RENCANA.md                      dokumen ini
+docs/screenshots/                    tangkapan layar aplikasi (data demo)
+README.md                            ringkasan proyek, screenshot, kredensial demo, cara menjalankan
+CONTRIBUTING.md                      panduan kontribusi open source
 ```
 
 Catatan: tidak ada direktori `Policies/` terpisah — otorisasi per properti ada di `User::permissionsFor/hasPermissionOn` + `AccessService::authorize`; audit log dicatat lewat `AccessService::logActivity` (tidak ada `AuditLogger` terpisah).
@@ -244,7 +248,7 @@ Legenda: [x] selesai, [~] sebagian, [ ] belum.
 - [x] Email notifikasi (`AppMailNotification` + helper `notify_email`).
 
 ### Fase 6 — QA & Deployment
-- [x] Feature test alur kritis: **79 test, 762 assertion, semua lulus** (`php artisan test`, SQLite in-memory).
+- [x] Feature test alur kritis: **80 test, 774 assertion, semua lulus** (`php artisan test`, SQLite in-memory).
 - [x] Seeder demo + data contoh (idempoten, ilustrasi dibuat via GD).
 - [x] `npm run build` sukses + smoke test server lokal via HTTP (halaman publik, login 3 peran, 15 halaman owner, aset build, preview QRIS, portal) + uji manual command scheduler.
 - [x] Panduan deploy cPanel (Cron, `.env`, storage link, queue) → `docs/DEPLOY_CPANEL.md` + `README.md`.
@@ -282,7 +286,7 @@ php artisan reminders:send
 
 Tes & format kode:
 ```powershell
-php artisan test                  # 79 test, 762 assertion
+php artisan test                  # 80 test, 774 assertion
 vendor\bin\pint --format agent
 npm.cmd run build
 ```
@@ -300,7 +304,7 @@ Data demo: 3 properti (`kos-melati-jaya`, `griya-asri-kontrakan`, `kos-putri-ang
 
 ## 8. Catatan untuk Sesi Berikutnya
 
-1. **Baca dokumen ini terlebih dahulu**; seluruh checklist Fase 0–6 sudah selesai dan `php artisan test` hijau (79 test / 762 assertion). Repo git sudah diinisialisasi (`main`) dan di-push ke GitHub: `https://github.com/herayafpm/herakos` (lihat Bagian 11).
+1. **Baca dokumen ini terlebih dahulu**; seluruh checklist Fase 0–6 sudah selesai dan `php artisan test` hijau (80 test / 774 assertion). Repo git sudah diinisialisasi (`main`) dan di-push ke GitHub: `https://github.com/herayafpm/herakos` (lihat Bagian 11).
 2. **Jangan mengulang instalasi toolchain**; PHP 8.4.29 NTS, Composer 2.11.4, Node v26.15.1, npm 12.2.3 sudah terpasang. Cukup refresh `$env:Path` di setiap perintah shell baru. Gunakan `npm.cmd` di PowerShell.
 3. **Database lokal memakai SQLite** (`database/database.sqlite`) dalam kondisi data demo bersih hasil `migrate:fresh --seed`. Test memakai SQLite `:memory:` (lihat `phpunit.xml`).
 4. **Jangan menjalankan `DatabaseSeeder` di produksi** — seeder membuat data & kredensial demo. Panduan membuat owner pertama tanpa data demo ada di `docs/DEPLOY_CPANEL.md` (via `php artisan tinker`).
@@ -340,7 +344,7 @@ Data demo: 3 properti (`kos-melati-jaya`, `griya-asri-kontrakan`, `kos-putri-ang
 
 ## 10. Verifikasi Akhir Sesi 2026-12-30
 
-- `php artisan test` → **79 test, 762 assertion, 79 lulus** (durasi ±10–12 detik, SQLite in-memory). File test: `tests/Unit/QrisPayloadServiceTest.php`, `tests/Feature/{BookingService,BillingService,PaymentService,AccessControl,ReportService,PublicSite,ManagerPanel,AuthAndPortal}Test.php`.
+- `php artisan test` → **80 test, 774 assertion, 80 lulus** (durasi ±10–12 detik, SQLite in-memory). File test: `tests/Unit/QrisPayloadServiceTest.php`, `tests/Feature/{BookingService,BillingService,PaymentService,AccessControl,ReportService,PublicSite,ManagerPanel,AuthAndPortal}Test.php`.
 - `npm.cmd run build` → sukses (2839 modul; `app-*.js` ±703 kB / 204 kB gzip, `app-*.css` ±80 kB, `public-*.js` ±55 kB, font Plus Jakarta Sans; hanya peringatan ukuran chunk >500 kB).
 - Smoke test `php artisan serve` (HTTP nyata): `/`, `/properti/kos-melati-jaya`, `/properti?type=kos&city=Semarang`, `/masuk`, `/up`, `/sitemap.xml`, `/robots.txt` → 200; login owner → `/manage` dan 15 halaman owner → 200; aset `/build/assets/app-*.js` & `.css` → 200; preview QRIS `POST /manage/qris/{id}/preview` nominal 275.000 → JSON `amount=275000`, `point_of_initiation=12`, CRC 4 karakter, gambar data URI SVG, payload statis tidak bocor; login penghuni → `/portal`, `/portal/tagihan`, `/portal/pembayaran` → 200; login staf operasional → `/manage`, `/manage/booking`, `/manage/unit` → 200, `/manage/tagihan` → 403 (sesuai izin).
 - Command dijalankan pada data demo: `bookings:expire`, `invoices:generate` (membuat 2 tagihan periode berikutnya, idempoten), `reminders:send` (7 pengingat diproses via mailer `log`); setelah itu database di-reset ke data demo bersih dengan `migrate:fresh --seed --force`.
@@ -356,10 +360,28 @@ Data demo: 3 properti (`kos-melati-jaya`, `griya-asri-kontrakan`, `kos-putri-ang
   - `herakos-og.png` (Open Graph 1200×630)
   - Favicon & ikon: `public/favicon.svg`, `public/favicon.ico` (16/32/48 PNG-in-ICO), `public/apple-touch-icon.png` (180), `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/site.webmanifest`.
 - **Pemakaian di UI:** header & footer publik (`layouts/public.blade.php`), sidebar manager/portal & halaman login (`resources/js/Layouts.tsx`), header faktur/tagihan (`Manage/Invoices/Show.tsx`, `Portal/Invoices/Show.tsx` menampilkan `site.name` + mark). Favicon + manifest + `theme-color` dipasang di `app.blade.php` dan layout publik. `og:image` default `images/logo/herakos-og.png` (OG properti memakai cover properti, fallback ke OG Herakos). `site_tagline` demo tetap "Kos & kontrakan nyaman, pengelolaan rapi.".
-- **Test baru:** `PublicSiteTest::test_public_pages_use_herakos_branding_logo_and_open_graph_image` memverifikasi brand, mark, OG image, favicon, dan keberadaan seluruh berkas logo/ikon/manifest. Total **79 test, 762 assertion lulus**.
-- **Smoke test HTTP (`php artisan serve` port 8124):** `/` & `/properti/kos-melati-jaya` memuat mark + OG Herakos, tidak ada sisa "KosManager"/"KM"; seluruh aset logo, favicon, ikon, manifest → 200; login `owner@herakos.test` → `/manage` (200) serta halaman tagihan/properti/QRIS/profil → 200; bundle `app-CYMI65Ak.js` memuat `Herakos` & `herakos-mark.svg` (tanpa `KosManager`).
+- **Test baru:** `PublicSiteTest::test_public_pages_use_herakos_branding_logo_and_open_graph_image` memverifikasi brand, mark, OG image, favicon, dan keberadaan seluruh berkas logo/ikon/manifest. Total **80 test, 774 assertion lulus**.
+- **Smoke test HTTP (`php artisan serve` port 8124):** `/` & `/properti/kos-melati-jaya` memuat mark + OG Herakos, tidak ada sisa "KosManager"/"KM"; seluruh aset logo, favicon, ikon, manifest → 200; login `owner@herakos.test` → `/manage` (200) serta halaman tagihan/properti/QRIS/profil → 200; bundle `app-CYMI65Ak.js` memuat `Herakos` & `herakos-mark.svg` (tanpa `KosManager`). *(Bundle ini kemudian diganti `app-CwCFXG5e.js` setelah perbaikan layout di Bagian 12.)*
 - **Build & kualitas:** `npm.cmd run build` sukses (`app-CYMI65Ak.js` ±704 kB, `app-B-8XHCtX.css` ±83 kB); `vendor\bin\pint --format agent` bersih; `composer validate --no-check-publish` valid (lock diperbarui via `composer update --lock`).
 - **Git/GitHub:** `git init -b main`, commit awal seluruh proyek (223 berkas; `.env`, `vendor/`, `node_modules/`, `database/*.sqlite`, `public/storage` tetap di-ignore; `public/build` & `database/database.sqlite` tidak ikut). Remote `origin` → `https://github.com/herayafpm/herakos` (repo **private**; ubah ke public lewat GitHub Settings bila diinginkan). Commit awal `e597651` di-push ke `main` memakai email noreply GitHub `49826694+herayafpm@users.noreply.github.com` (karena proteksi email privat di akun GitHub menolak email Gmail); `user.email` repo lokal diatur ke noreply tersebut.
 - **Catatan server:** saat memperbarui server yang sudah berjalan, ubah `.env` produksi (`APP_NAME=Herakos`) lalu jalankan `php artisan config:cache` ulang. Bila database produksi sudah berisi data lama dengan `site_name=KosManager`, ubah lewat menu Pengaturan atau `Setting::set('site_name', 'Herakos')`.
 
-_(Dokumen ini diperbarui di akhir sesi implementasi & sesi rebranding; pertahankan saat menambah fitur.)_
+## 12. Dokumentasi Open Source, Tangkapan Layar, dan Perbaikan Layout Inertia v3 (2026-12-30, sesi lanjutan)
+
+- **Dokumentasi baru/diperbarui:**
+  - `README.md` ditulis ulang bergaya open source: banner OG, badge, daftar isi, galeri tangkapan layar, fitur utama, teknologi, kebutuhan sistem, instalasi lokal, kredensial demo, alur coba cepat, scheduler, pengujian, ekspor laporan, struktur proyek, tautan dokumentasi, deployment, kontribusi, keamanan, lisensi.
+  - `docs/FITUR.md` — dokumentasi fitur lengkap: peta peran, website publik, booking & DP, pembayaran & QRIS dinamis, properti/unit, penghuni & kontrak, tagihan & pengingat, pengeluaran, laporan & rumus, portal penghuni, matriks izin staf, pengaturan, prospek, notifikasi & scheduler, keamanan, batasan & rencana pengembangan.
+  - `docs/PANDUAN_PENGGUNAAN.md` — panduan langkah demi langkah untuk owner, staf, penghuni, dan pengunjung; arti status; rutinitas operasional; FAQ & troubleshooting.
+  - `CONTRIBUTING.md` — panduan kontribusi (branch, standar kode, test, hal yang perlu dijaga).
+  - `docs/RENCANA.md` — bagian ini.
+- **Tangkapan layar:** 22 berkas JPEG (total ±2,7 MB) di `docs/screenshots/` diambil dari data demo memakai Playwright (Chrome headless, viewport 1440×900; mobile 390×844 @2x): `01-beranda`, `02-cari-properti`, `03-detail-properti`, `03b-detail-unit`, `04-booking-dp`, `05-masuk`, `06-beranda-mobile`, `07-dashboard`, `08-properti`, `09-booking`, `10-tagihan`, `11-detail-tagihan`, `12-pembayaran`, `13-pengeluaran`, `14-laporan`, `15-qris`, `16-staf`, `17-pengaturan`, `18-portal`, `19-portal-tagihan`, `20-portal-tagihan-bayar`, `21-portal-riwayat`. Playwright dijalankan dari instalasi sementara di luar proyek (tidak menambah dependensi proyek). Saat mengambil screenshot, server dijalankan di port 8000 dengan `APP_URL=http://127.0.0.1:8000` sementara (setelah selesai dikembalikan ke `http://localhost:8000`) agar URL foto `/storage/...` dapat dimuat.
+- **Bug kritis yang ditemukan & diperbaiki — Inertia v3 layout resolver:** halaman Inertia (login, dashboard, portal) sebelumnya **blank** di browser dengan `Minified React error #31` (objek props dikirim sebagai children ke layout). Penyebab: di `@inertiajs/react` 3.12, `isLayoutResolver(value)` mensyaratkan `typeof value === 'function' && value.length <= 1 && typeof value.prototype === 'undefined'`. Wrapper layout di `resources/js/Layouts.tsx` ditulis sebagai `export function manageLayout(page) {}` (deklarasi fungsi biasa yang memiliki `.prototype`) sehingga dianggap komponen layout, bukan resolver. **Perbaikan:** ubah keempat wrapper (`manageLayout`, `portalLayout`, `authLayout`, `roleLayout`) menjadi **arrow function** (`export const manageLayout = (page: ReactNode) => ...`). Test HTTP sebelumnya tidak menangkap ini karena hanya memeriksa status/HTML, bukan render React; verifikasi kini dilakukan dengan Playwright (tanpa `pageerror`/console error/HTTP ≥ 400 di semua halaman).
+- **Perbaikan tambahan dari `tsc --noEmit` (kini bersih):**
+  - `tsconfig.json` ditambah `"types": ["vite/client"]` agar `import.meta.env` & `import.meta.glob` dikenali.
+  - `Manage/Tenancies/Show.tsx`: duplikasi properti `tenant` di interface `Props` dihapus dan diganti tipe objek `tenant` yang sesuai respons controller.
+  - `Portal/Invoices/Show.tsx` + `Tenant\InvoiceController@show`: menambahkan field `status` pada data `payments` portal. Sebelumnya frontend memakai `payment.status` untuk mendeteksi bukti yang ditolak, tetapi backend tidak mengirim field tersebut sehingga kartu "pembayaran sebelumnya ditolak" tidak pernah muncul. Ditambah test `AuthAndPortalTest::test_portal_invoice_detail_exposes_payment_status_so_rejected_proofs_can_be_resent` (assert Inertia: `invoice.payments.0.status = rejected`, `canPay = true`).
+- **Verifikasi ulang:** `npm.cmd run build` sukses → `app-CwCFXG5e.js` (±703,7 kB) & `app-B-8XHCtX.css` (±82,9 kB); `php artisan test --compact` → **80 test, 774 assertion lulus**; `vendor\bin\pint --format agent` bersih; `npx tsc --noEmit` tanpa error. Playwright membuka beranda, katalog, detail, halaman booking DP, login, 11 halaman owner, portal, tagihan & riwayat portal → semua tampil tanpa error (`NO BROWSER PROBLEMS`); QRIS pada halaman booking & portal tampil, foto `/storage/...` termuat.
+- **Catatan lingkungan screenshot:** `.env` lokal sempat diubah sementara `APP_URL=http://127.0.0.1:8000` lalu dikembalikan ke `http://localhost:8000`; database lokal di-reset dengan `migrate:fresh --seed --force` sebelum pengambilan gambar.
+- **Status open source:** repo GitHub masih **private**; README, lisensi MIT, `CONTRIBUTING.md`, dokumentasi, dan screenshot sudah siap bila ingin dipublikasikan (GitHub → Settings → General → Change repository visibility).
+
+_(Dokumen ini diperbarui di akhir sesi implementasi, rebranding, dan penyusunan dokumentasi open source; pertahankan saat menambah fitur.)_
