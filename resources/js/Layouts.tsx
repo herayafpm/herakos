@@ -32,7 +32,30 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useInstallPrompt } from './lib/pwa';
 import type { NotificationItem, NotificationsShared, PageProps } from './types';
 
-const EMPTY_NOTIFICATIONS: NotificationsShared = { unread_count: 0, items: [] };
+const EMPTY_NOTIFICATIONS: NotificationsShared = {
+    unread_count: 0,
+    items: [],
+    push: { public_key: null, enabled: false },
+};
+
+const EMPTY_PUSH: { public_key: string | null; enabled: boolean } = { public_key: null, enabled: false };
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const output = new Uint8Array(rawData.length);
+
+    for (let index = 0; index < rawData.length; index += 1) {
+        output[index] = rawData.charCodeAt(index);
+    }
+
+    return output;
+}
+
+function metaCsrfToken(): string {
+    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+}
 
 interface NavItem {
     label: string;
@@ -215,7 +238,40 @@ function NotificationBell() {
     const [permission, setPermission] = useState<string>(() =>
         typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
     );
+    const pushConfig = sharedNotifications.push ?? EMPTY_PUSH;
+    const pushSupported =
+        typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+    const [pushSubscribed, setPushSubscribed] = useState(false);
+    const [pushBusy, setPushBusy] = useState(false);
+    const pushSubscribedRef = useRef(false);
     const seenIds = useRef<Set<string>>(new Set(sharedNotifications.items.map((item) => item.id)));
+
+    useEffect(() => {
+        pushSubscribedRef.current = pushSubscribed;
+    }, [pushSubscribed]);
+
+    // Cek apakah perangkat ini sudah berlangganan Web Push.
+    useEffect(() => {
+        if (!pushSupported) {
+            return;
+        }
+
+        let cancelled = false;
+
+        navigator.serviceWorker.ready
+            .then(async (registration) => {
+                const existing = await registration.pushManager.getSubscription().catch(() => null);
+
+                if (!cancelled) {
+                    setPushSubscribed(Boolean(existing));
+                }
+            })
+            .catch(() => {});
+
+        return () => {
+            cancelled = true;
+        };
+    }, [pushSupported]);
 
     // Sinkronkan daftar dengan props Inertia terbaru (setelah navigasi / tandai dibaca).
     useEffect(() => {
@@ -245,7 +301,8 @@ function NotificationBell() {
                 setItems(fresh);
                 setUnread(Number(data.unread_count ?? 0));
 
-                if (newOnes.length > 0 && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                // Bila sudah berlangganan Web Push, notifikasi sistem ditampilkan oleh service worker (tanpa duplikasi).
+                if (newOnes.length > 0 && typeof Notification !== 'undefined' && Notification.permission === 'granted' && !pushSubscribedRef.current) {
                     const latestItem = newOnes[0];
                     const show = async () => {
                         const options: NotificationOptions = {
@@ -281,10 +338,85 @@ function NotificationBell() {
             return;
         }
 
+        setPushBusy(true);
+
         try {
-            setPermission(await Notification.requestPermission());
+            let result = Notification.permission;
+
+            if (result === 'default') {
+                result = await Notification.requestPermission();
+            }
+
+            setPermission(result);
+
+            if (result !== 'granted' || !pushConfig.enabled || !pushConfig.public_key || !pushSupported) {
+                return;
+            }
+
+            const registration = await navigator.serviceWorker.ready;
+            let subscription = await registration.pushManager.getSubscription();
+
+            if (!subscription) {
+                subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(pushConfig.public_key) as BufferSource,
+                });
+            }
+
+            const json = subscription.toJSON();
+            const response = await fetch('/notifikasi/push/langganan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': metaCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    endpoint: json.endpoint,
+                    keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth },
+                    contentEncoding: 'aes128gcm',
+                }),
+            });
+
+            if (response.ok) {
+                setPushSubscribed(true);
+            }
         } catch {
-            // Izin ditolak atau tidak didukung.
+            // Izin ditolak, browser tidak mendukung push, atau koneksi gagal.
+        } finally {
+            setPushBusy(false);
+        }
+    };
+
+    const disablePushNotifications = async () => {
+        setPushBusy(true);
+
+        try {
+            const registration = await navigator.serviceWorker.ready;
+            const subscription = await registration.pushManager.getSubscription();
+
+            if (subscription) {
+                await fetch('/notifikasi/push/langganan', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': metaCsrfToken(),
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ endpoint: subscription.endpoint }),
+                });
+                await subscription.unsubscribe().catch(() => {});
+            }
+
+            setPushSubscribed(false);
+        } catch {
+            // Abaikan kegagalan saat menonaktifkan.
+        } finally {
+            setPushBusy(false);
         }
     };
 
@@ -375,12 +507,51 @@ function NotificationBell() {
 
                         <div className="space-y-2 border-t border-slate-100 px-4 py-3">
                             {permission !== 'granted' && permission !== 'unsupported' && permission !== 'denied' ? (
-                                <button type="button" onClick={enableBrowserNotifications} className="hk-btn hk-btn-secondary hk-btn-sm w-full">
-                                    <BellRing className="h-3.5 w-3.5" /> Aktifkan notifikasi browser
+                                <button
+                                    type="button"
+                                    onClick={enableBrowserNotifications}
+                                    disabled={pushBusy}
+                                    className="hk-btn hk-btn-secondary hk-btn-sm w-full"
+                                >
+                                    <BellRing className="h-3.5 w-3.5" />
+                                    {pushBusy
+                                        ? 'Memproses...'
+                                        : pushConfig.enabled && pushSupported
+                                          ? 'Aktifkan notifikasi (termasuk saat app tertutup)'
+                                          : 'Aktifkan notifikasi browser'}
+                                </button>
+                            ) : null}
+                            {permission === 'granted' && pushConfig.enabled && pushSupported && !pushSubscribed ? (
+                                <button
+                                    type="button"
+                                    onClick={enableBrowserNotifications}
+                                    disabled={pushBusy}
+                                    className="hk-btn hk-btn-secondary hk-btn-sm w-full"
+                                >
+                                    <BellRing className="h-3.5 w-3.5" /> {pushBusy ? 'Memproses...' : 'Aktifkan notifikasi push'}
                                 </button>
                             ) : null}
                             {permission === 'granted' ? (
-                                <p className="text-center text-[11px] font-medium text-emerald-700">Notifikasi browser aktif</p>
+                                pushSubscribed ? (
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-[11px] font-medium text-emerald-700">Notifikasi browser &amp; push aktif</p>
+                                        <button
+                                            type="button"
+                                            onClick={disablePushNotifications}
+                                            disabled={pushBusy}
+                                            className="text-[11px] font-semibold text-slate-400 transition hover:text-rose-600"
+                                        >
+                                            Matikan push
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <p className="text-center text-[11px] font-medium text-emerald-700">Notifikasi browser aktif (saat app terbuka)</p>
+                                )
+                            ) : null}
+                            {permission === 'denied' ? (
+                                <p className="text-center text-[11px] leading-4 text-slate-400">
+                                    Izin notifikasi diblokir browser. Aktifkan lewat pengaturan situs bila ingin menerima notifikasi.
+                                </p>
                             ) : null}
                             <Link
                                 href="/notifikasi"

@@ -131,6 +131,7 @@ class PublicSiteTest extends TestCase
         $sw = (string) file_get_contents(public_path('sw.js'));
         $this->assertStringContainsString("const OFFLINE_URL = '/offline.html'", $sw);
         $this->assertStringContainsString('notificationclick', $sw);
+        $this->assertStringContainsString("addEventListener('push'", $sw);
         $this->assertStringContainsString("request.mode === 'navigate'", $sw);
         $this->assertStringContainsString('caches.match(OFFLINE_URL)', $sw);
         $this->assertStringContainsString("request.headers.get('X-Inertia') === 'true'", $sw);

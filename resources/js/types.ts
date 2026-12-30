@@ -47,6 +47,10 @@ export interface NotificationItem {
 export interface NotificationsShared {
     unread_count: number;
     items: NotificationItem[];
+    push?: {
+        public_key: string | null;
+        enabled: boolean;
+    };
 }
 
 export interface PageProps {

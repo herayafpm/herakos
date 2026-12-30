@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Property;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\WebPushService;
 use App\Support\Permissions;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -114,7 +115,7 @@ class HandleInertiaRequests extends Middleware
     private function notificationPayload(?User $user): array
     {
         if (! $user) {
-            return ['unread_count' => 0, 'items' => []];
+            return ['unread_count' => 0, 'items' => [], 'push' => ['public_key' => null, 'enabled' => false]];
         }
 
         $items = $user->notifications()
@@ -132,9 +133,15 @@ class HandleInertiaRequests extends Middleware
             ])
             ->all();
 
+        $push = app(WebPushService::class)->clientConfig();
+
         return [
             'unread_count' => $user->unreadNotifications()->count(),
             'items' => $items,
+            'push' => [
+                'public_key' => $push['public_key'],
+                'enabled' => $push['enabled'],
+            ],
         ];
     }
 }

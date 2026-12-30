@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PushSubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -29,4 +30,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/notifikasi/terbaru', [NotificationController::class, 'latest'])->name('notifications.latest');
     Route::post('/notifikasi/baca-semua', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::post('/notifikasi/{id}/baca', [NotificationController::class, 'read'])->name('notifications.read');
+
+    Route::post('/notifikasi/push/langganan', [PushSubscriptionController::class, 'store'])->name('notifications.push.subscribe');
+    Route::delete('/notifikasi/push/langganan', [PushSubscriptionController::class, 'destroy'])->name('notifications.push.unsubscribe');
 });

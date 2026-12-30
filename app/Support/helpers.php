@@ -4,6 +4,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\AppDatabaseNotification;
 use App\Notifications\AppMailNotification;
+use App\Services\WebPushService;
 use App\Support\WhatsApp;
 use Illuminate\Support\Facades\Notification;
 
@@ -70,6 +71,9 @@ if (! function_exists('notify_database')) {
             }
 
             $user->notify(new AppDatabaseNotification($title, $body, app_relative_url($url)));
+
+            // Web Push (PWA): tetap terkirim walau aplikasi sedang tertutup, bila VAPID dikonfigurasi & pengguna berlangganan.
+            app(WebPushService::class)->sendToUser($user, $title, $body, $url);
         } catch (Throwable $exception) {
             report($exception);
         }
