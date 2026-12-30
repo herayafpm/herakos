@@ -9,7 +9,8 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![Inertia.js](https://img.shields.io/badge/Inertia.js-v3-9553E9)](https://inertiajs.com)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Tests](https://img.shields.io/badge/tests-80_passing-brightgreen)](#pengujian--kualitas-kode)
+[![CI](https://github.com/herayafpm/herakos/actions/workflows/ci.yml/badge.svg)](https://github.com/herayafpm/herakos/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-93_passing_%2B_6_E2E-brightgreen)](#pengujian--kualitas-kode)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **Herakos** membantu pengelola kos dan kontrakan mengelola beberapa properti dari satu tempat: memasarkan properti lewat website publik yang ramah SEO, menerima booking online dengan DP, menerima pembayaran lewat QRIS dinamis atau transfer bank, mengelola kontrak, tagihan, dan pengeluaran, sampai menyajikan laporan laba-rugi kas dan audit aktivitas staf.
@@ -72,6 +73,7 @@ Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`
 - **Transfer bank** — unggah bukti (disimpan privat di `storage/app/private`), diverifikasi manual oleh staf.
 - **QRIS nominal dinamis** per properti — owner menyimpan payload QRIS statis (tempel payload atau unggah gambar QRIS yang dibaca dengan `jsqr`). Server memvalidasi struktur TLV + CRC16, menyimpan payload terenkripsi, lalu saat pembayaran membuat payload dinamis: tag `01 = 12`, hapus tag tip `55–57`, isi tag `54` dengan nominal (DP atau sisa tagihan), dan hitung ulang CRC. **Konfirmasi pembayaran tetap manual** (tidak ada webhook/settlement otomatis).
 - **Pencatatan pembayaran manual** (tunai/transfer/QRIS) langsung terverifikasi oleh staf berizin `payments.record`.
+- **Pengingat tagihan via WhatsApp** — tautan `wa.me` siap kirim (berisi nama penghuni, nomor tagihan, properti/unit, sisa tagihan, dan jatuh tempo) dari daftar & detail tagihan.
 - Verifikasi pembayaran invoice memerlukan `payments.verify`; verifikasi DP booking dapat dilakukan dengan `bookings.verify` atau `payments.verify`.
 
 ### Multi-properti, staf & izin granular
@@ -91,15 +93,17 @@ Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`
 - Pengingat jatuh tempo via email: H-3, H, dan lewat jatuh tempo (diulang tiap 7 hari).
 - Pengeluaran per properti dengan kategori (dapat ditambah) dan bukti opsional (privat).
 - Laporan berbasis kas: pemasukan (DP dihitung **sekali**), pengeluaran, laba-rugi kas, pemasukan per metode/bulan, piutang & umur tunggakan (`1–30`, `31–60`, `> 60` hari), hunian, booking, dan audit staf.
-- Filter periode & properti, ekspor CSV (kompatibel Excel) untuk pemasukan, pengeluaran, piutang, serta hunian & booking, dan tampilan siap cetak / simpan PDF via browser.
+- Filter periode & properti, ringkasan arus kas per metode pembayaran, serta ekspor **CSV, Excel (`.xlsx`), dan PDF** untuk ringkasan, pemasukan, pengeluaran, piutang, serta hunian & booking.
 
 ### Portal penghuni
 - Ringkasan kontrak, tagihan belum lunas, tunggakan, dan status verifikasi.
 - Daftar & detail tagihan (termasuk yang terlambat), QRIS dinamis + rekening transfer, unggah bukti pembayaran (JPG/PNG/PDF maks. 5 MB), dan riwayat pembayaran beserta alasan penolakan.
 
-### Notifikasi & scheduler
-- Email untuk tagihan baru, hasil verifikasi/penolakan pembayaran, status booking, dan undangan akun (mailer `log` di lokal, SMTP di produksi).
+### Akun, notifikasi & scheduler
+- Login/logout, undangan aktivasi akun (berlaku 7 hari), profil, dan **reset kata sandi mandiri** lewat tautan email (berlaku 60 menit, sekali pakai, rate limit).
+- Email untuk tagihan baru, hasil verifikasi/penolakan pembayaran, status booking, kontrak berakhir, dan undangan akun (mailer `log` di lokal, SMTP di produksi).
 - Scheduler (`routes/console.php`, zona waktu `Asia/Jakarta`): kedaluwarsa hold booking tiap 5 menit, generate tagihan harian 01:00, pengingat harian 08:00, dan pemroses antrean tiap menit.
+- Halaman Inertia dimuat *lazy* per halaman (code splitting) sehingga bundle awal ringan.
 
 Penjelasan lengkap setiap modul ada di **[`docs/FITUR.md`](docs/FITUR.md)**, sedangkan langkah pemakaian per peran ada di **[`docs/PANDUAN_PENGGUNAAN.md`](docs/PANDUAN_PENGGUNAAN.md)**.
 
@@ -111,10 +115,10 @@ Penjelasan lengkap setiap modul ada di **[`docs/FITUR.md`](docs/FITUR.md)**, sed
 | Database | SQLite (lokal & test), MySQL/MariaDB (produksi) |
 | Website publik | Blade, Tailwind CSS 4, Alpine.js, font Plus Jakarta Sans |
 | Dashboard & portal | Inertia.js v3 (`inertiajs/inertia-laravel ^3.8`, `@inertiajs/react ^3.12`), React 19, TypeScript 7, Vite 8, Tailwind CSS 4, `lucide-react` |
-| QR | `endroid/qr-code ^6.1` (render SVG), `jsqr` (membaca QRIS dari gambar di browser) |
-| Auth & izin | Kustom — login/logout, undangan set password, middleware role, izin per properti |
+| QR & PDF | `endroid/qr-code ^6.1` (render SVG), `jsqr` (membaca QRIS dari gambar di browser), `dompdf/dompdf ^3.1` (ekspor PDF laporan) |
+| Auth & izin | Kustom — login/logout, undangan set password, reset kata sandi via email, middleware role, izin per properti |
 | Antrean & email | `QUEUE_CONNECTION=database`, Laravel Notification (mailer `log` di lokal) |
-| Pengujian | PHPUnit 12 (80 test, 774 assertion), Laravel Pint |
+| Pengujian & CI | PHPUnit 12 (93 test, 1.013 assertion), Playwright (6 skenario E2E), TypeScript `tsc`, Laravel Pint, GitHub Actions |
 
 ## Kebutuhan Sistem
 
@@ -166,8 +170,8 @@ Buka <http://localhost:8000>. Untuk pengembangan frontend dengan hot reload, jal
 ### Alur coba cepat (5 menit)
 
 1. Masuk sebagai **owner**, buka **Dashboard** untuk melihat ringkasan dan antrean verifikasi.
-2. Buka **Tagihan → INV-202701-DB0DAJ** (memiliki pembayaran QRIS menunggu verifikasi) → klik **Verifikasi**.
-3. Buka **Laporan** untuk melihat perubahan pemasukan & laba-rugi kas.
+2. Buka **Tagihan**, pilih tagihan yang memiliki penanda **Ada bukti menunggu verifikasi** → klik **Verifikasi** pada pembayaran QRIS.
+3. Buka **Laporan** untuk melihat perubahan pemasukan & laba-rugi kas, lalu coba **Ekspor laporan** (CSV / Excel / PDF).
 4. Buka halaman publik `/properti/kos-melati-jaya`, pilih unit tersedia, isi form booking → halaman `/booking/{token}` menampilkan QRIS dinamis dengan nominal DP.
 5. Masuk sebagai **penghuni** untuk melihat portal dan membayar tagihan (QRIS dinamis / transfer + unggah bukti).
 
@@ -187,18 +191,30 @@ Semua command dapat dijalankan manual kapan saja (aman & idempoten). Pengiriman 
 ## Pengujian & Kualitas Kode
 
 ```bash
-php artisan test                      # 80 test, 774 assertion (SQLite in-memory)
+php artisan test                      # 93 test, 1.013 assertion (SQLite in-memory)
+npx tsc --noEmit                      # type-check TypeScript
 vendor/bin/pint --format agent        # format kode PHP (Laravel Pint)
 npm run build                         # build aset produksi ke public/build
+
+# E2E (Playwright): butuh data demo & aset build
+php artisan migrate:fresh --seed --force
+php artisan storage:link
+npm run test:e2e                      # Windows PowerShell dengan Chrome lokal: $env:PLAYWRIGHT_CHANNEL='chrome'
 ```
 
-Cakupan test: `QrisPayloadService` (CRC16, tag dinamis, validasi payload), `BookingService` (hold, anti-overbooking, DP, verifikasi/tolak, konversi, kedaluwarsa), `BillingService` (generate idempoten, lead time, akhir kontrak), `PaymentService` (submit/verify/reject/manual), kontrol akses & izin staf, `ReportService` (DP dihitung sekali, aging piutang, cakupan laporan staf), halaman publik & booking, panel manager, serta autentikasi & portal penghuni.
+**Cakupan test:** `QrisPayloadService` (CRC16, tag dinamis, validasi payload), `BookingService` (hold, anti-overbooking, DP, verifikasi/tolak, konversi, kedaluwarsa), `BillingService`, `PaymentService`, kontrol akses & izin staf, `ReportService` & `ReportExportTest` (DP dihitung sekali, aging piutang, ekspor CSV/XLSX/PDF, otorisasi ekspor), `PasswordResetTest` (tautan reset, kedaluwarsa, sekali pakai), `InvoiceReminderTest` (tautan WhatsApp), halaman publik & booking, panel manager, autentikasi & portal penghuni.
+
+**E2E (Playwright):** 6 skenario di `tests/e2e/herakos.spec.ts` — website publik, halaman booking DP + QRIS dinamis, alur owner (dashboard, laporan, preview QRIS), pembatasan staf operasional, portal penghuni, dan permintaan reset kata sandi. Playwright otomatis menjalankan `php artisan serve` di `http://127.0.0.1:8000` (atau memakai server yang sudah berjalan; bisa diarahkan lewat `E2E_BASE_URL`). Di CI, Chromium dipasang otomatis.
+
+**CI:** `.github/workflows/ci.yml` menjalankan build aset, `tsc --noEmit`, PHPUnit, `pint --test`, dan Playwright pada setiap push/PR ke `main`.
 
 ## Ekspor Laporan
 
-- **CSV** — delimiter `;` dengan BOM UTF-8 agar langsung terbuka rapi di Excel berbahasa Indonesia. Tersedia untuk pemasukan, pengeluaran, piutang & umur tunggakan, serta hunian & booking.
-- **Cetak / PDF** — tombol **Cetak** pada halaman laporan memakai dialog cetak browser (pilih *Save as PDF*).
-- Ekspor XLSX/PDF server-side belum disertakan dan dapat ditambahkan kemudian.
+- **CSV** — delimiter `;` dengan BOM UTF-8 agar langsung terbuka rapi di Excel berbahasa Indonesia.
+- **Excel (`.xlsx`)** — dibuat native (Office Open XML) dengan judul & header tebal, siap dibuka di Excel/LibreOffice/Google Sheets.
+- **PDF** — dirender server-side memakai Dompdf (A4, tabel rapi, siap cetak/arsip).
+- Tersedia untuk bagian **Ringkasan Keuangan** (termasuk arus kas bulanan, pemasukan per metode + porsi, pengeluaran per kategori, umur tunggakan), **Pemasukan**, **Pengeluaran**, **Piutang**, serta **Hunian & Booking**.
+- Tombol **Cetak** tetap tersedia untuk mencetak halaman laporan langsung dari browser.
 
 ## Struktur Proyek
 
@@ -206,36 +222,43 @@ Cakupan test: `QrisPayloadService` (CRC16, tag dinamis, validasi payload), `Book
 app/
   Console/Commands/          bookings:expire, invoices:generate, reminders:send
   Http/Controllers/Public/   Home, Property, Booking, Inquiry (Blade)
-  Http/Controllers/Auth/     Login, Invitation, Profile
+  Http/Controllers/Auth/     Login, Invitation, PasswordReset, Profile
   Http/Controllers/Manager/  Dashboard, Property, Unit, Tenant, Tenancy, Booking,
                              Invoice, Payment, Expense, Report, Staff, Setting, Qris
   Http/Controllers/Tenant/   Portal, Invoice
   Models/                    User, Property, Unit, Tenant, Tenancy, Booking, Invoice,
                              Payment, PropertyQris, PropertyUser, Invitation, ...
   Services/                  QrisPayloadService, QrCodeRenderer, BookingService,
-                             BillingService, PaymentService, ReportService, AccessService,
-                             InvitationService
+                             BillingService, PaymentService, ReportService,
+                             ReportExportService, AccessService, InvitationService
   Support/                   Permissions, WhatsApp, helpers (wa_link, notify_email)
 database/
   migrations/                13 migrasi domain + tabel bawaan Laravel
   factories/                 Factory seluruh model (dipakai test)
   seeders/DatabaseSeeder.php Data demo + ilustrasi dibuat via GD
 resources/
-  views/                     app.blade.php (root Inertia) + layouts/public + public/* (Blade)
-  js/Pages/                  Auth, Manage/*, Portal/* (Inertia React)
+  views/                     app.blade.php (root Inertia), layouts/public, public/* (Blade),
+                             reports/pdf.blade.php (template ekspor PDF)
+  js/Pages/                  Auth, Manage/*, Portal/* (Inertia React, dimuat lazy)
   js/Components/, js/Layouts.tsx, js/app.tsx, js/public.js
   css/app.css                Tailwind CSS 4 + komponen `hk-*`
 routes/                      web.php, auth.php, manager.php, tenant.php, console.php
-tests/                       Unit + Feature (PHPUnit)
+tests/
+  Unit/, Feature/            PHPUnit (93 test)
+  e2e/herakos.spec.ts        Playwright E2E (6 skenario)
+playwright.config.ts         Konfigurasi Playwright (webServer `php artisan serve`)
+.github/                     Workflow CI + template Issue/PR
 docs/
   FITUR.md                   Dokumentasi fitur & aturan bisnis
   PANDUAN_PENGGUNAAN.md      Panduan pemakaian per peran
-  DEPLOY_CPANEL.md           Panduan deploy shared hosting cPanel
+  DEPLOY_CPANEL.md           Panduan deploy shared hosting cPanel + checklist go-live
   RENCANA.md                 Rencana, status, dan catatan sesi pengembangan
   screenshots/               Tangkapan layar aplikasi (data demo)
 public/
   images/logo/               Logo Herakos (mark, lockup, OG image)
   build/                     Aset produksi hasil `npm run build`
+CHANGELOG.md                 Riwayat rilis
+CONTRIBUTING.md              Panduan kontribusi
 ```
 
 ## Dokumentasi
@@ -244,9 +267,11 @@ public/
 | --- | --- |
 | [`docs/FITUR.md`](docs/FITUR.md) | Detail fitur, alur status, aturan bisnis, matriks izin, keamanan, dan batasan |
 | [`docs/PANDUAN_PENGGUNAAN.md`](docs/PANDUAN_PENGGUNAAN.md) | Panduan langkah demi langkah untuk owner, staf, penghuni, dan pengunjung |
-| [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) | Deploy shared hosting cPanel: PHP, MySQL, Cron, queue, storage, backup |
+| [`docs/DEPLOY_CPANEL.md`](docs/DEPLOY_CPANEL.md) | Deploy shared hosting cPanel: PHP, MySQL, Cron, queue, storage, backup, checklist go-live |
 | [`docs/RENCANA.md`](docs/RENCANA.md) | Rencana proyek, skema database, catatan implementasi & riwayat sesi |
 | [`docs/screenshots/`](docs/screenshots) | Tangkapan layar seluruh halaman utama |
+| [`CHANGELOG.md`](CHANGELOG.md) | Catatan perubahan per rilis (mulai v1.0.0) |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Panduan kontribusi & standar kode |
 
 ## Deployment
 
@@ -265,11 +290,11 @@ Kontribusi terbuka untuk perbaikan bug, dokumentasi, test, maupun fitur baru:
 
 1. Fork repo dan buat branch baru (`feat/nama-fitur` atau `fix/nama-bug`).
 2. Ikuti gaya kode yang ada: PHP mengikuti Laravel Pint (`vendor/bin/pint --format agent`), TypeScript mengikuti konvensi di `resources/js`.
-3. Tambahkan/perbarui test untuk perubahan logika bisnis, lalu pastikan `php artisan test` hijau.
+3. Tambahkan/perbarui test untuk perubahan logika bisnis, lalu pastikan `php artisan test` dan `npm run test:e2e` hijau.
 4. Jika mengubah frontend, jalankan `npm run build` dan sertakan hasil `public/build` bila relevan.
-5. Buka Pull Request dengan penjelasan perubahan, langkah uji, dan tangkapan layar bila ada perubahan UI.
+5. Perbarui dokumentasi & `CHANGELOG.md` bila perilaku/fitur berubah, lalu buka Pull Request dengan penjelasan perubahan, langkah uji, dan tangkapan layar bila ada perubahan UI.
 
-Jangan mengubah dependensi utama, skema pembayaran manual, atau aturan keamanan tanpa diskusi terlebih dahulu lewat Issue.
+Baca [`CONTRIBUTING.md`](CONTRIBUTING.md) untuk detail alur kontribusi dan standar kode. CI akan menjalankan seluruh pemeriksaan (build, type-check, PHPUnit, Pint, Playwright) pada setiap Pull Request.
 
 ## Keamanan
 

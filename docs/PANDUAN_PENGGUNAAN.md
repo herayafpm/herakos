@@ -38,7 +38,16 @@ Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, 
 3. Buka **Profil** di kiri bawah sidebar untuk mengubah nama, email, nomor telepon, atau kata sandi.
 4. Klik **Keluar** untuk mengakhiri sesi.
 
-> Lupa kata sandi belum tersedia sebagai fitur mandiri — minta owner (untuk staf) atau pengelola (untuk penghuni) mengirim ulang undangan aktivasi, atau minta bantuan admin server untuk reset.
+### 2.1 Lupa kata sandi (reset mandiri)
+
+![Halaman lupa kata sandi](screenshots/05b-lupa-sandi.jpg)
+
+1. Dari halaman masuk, klik **Lupa kata sandi?** (atau buka `/lupa-sandi`).
+2. Masukkan email akun Anda → klik **Kirim tautan reset**. Demi keamanan, pesan konfirmasi selalu sama apakah email terdaftar atau tidak; hanya akun **aktif** yang benar-benar dikirimi tautan.
+3. Buka email dari Herakos (periksa juga folder Spam/Promosi). Tautan berlaku **60 menit** dan hanya dapat dipakai **sekali**. Di lingkungan lokal dengan `MAIL_MAILER=log`, tautan tercatat di `storage/logs/laravel.log`.
+4. Pada halaman **Buat kata sandi baru**, isi kata sandi baru minimal 8 karakter dan ulangi → klik **Simpan kata sandi baru**.
+5. Anda diarahkan ke halaman masuk dengan pesan berhasil; masuk memakai kata sandi baru.
+6. Jika tautan sudah kedaluwarsa/dipakai, halaman akan menampilkan **Tautan reset tidak valid** — klik **Minta tautan baru**. Akun staf/penghuni yang **belum aktif** tidak dapat direset; minta owner mengirim ulang undangan aktivasi.
 
 ---
 
@@ -139,6 +148,7 @@ Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, 
    - melihat rincian periode, jatuh tempo, sisa pembayaran, dan riwayat pembayaran;
    - **Verifikasi/Tolak** pembayaran pending;
    - **Catat pembayaran** manual (nominal, metode tunai/transfer/QRIS, tanggal bayar, catatan, bukti opsional) — langsung tercatat terverifikasi;
+   - **Ingatkan via WhatsApp** — membuka WhatsApp (`wa.me`) dengan pesan pengingat siap kirim berisi nama penghuni, nomor tagihan, properti/unit, sisa tagihan, dan status jatuh tempo (tersedia juga sebagai tautan di daftar tagihan, khusus tagihan belum lunas yang penghuninya punya nomor telepon);
    - **Cetak** tagihan;
    - **Batalkan tagihan ini** (hanya jika belum ada pembayaran terverifikasi).
 
@@ -173,7 +183,12 @@ Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, 
 2. Tab **Keuangan** menampilkan kartu ringkasan (pemasukan kas, pengeluaran, laba-rugi kas, piutang belum lunas, DP booking diterima, pendapatan sewa, pembayaran menunggu verifikasi, total piutang), arus kas bulanan, pemasukan per metode, rincian pemasukan, pengeluaran per kategori, daftar piutang & umur tunggakan, dan rincian pengeluaran.
 3. Tab **Hunian & Booking** menampilkan tabel hunian per properti (total/aktif/terisi/tersedia/maintenance/nonaktif/%), ringkasan booking per status, dan daftar booking pada periode.
 4. Tab **Audit Staf** (owner) menampilkan log aktivitas: waktu, pengguna, properti, dan deskripsi aksi.
-5. Tombol **Pemasukan (CSV)**, **Pengeluaran (CSV)**, **Piutang (CSV)**, **Hunian & Booking (CSV)** mengunduh laporan sesuai filter (delimiter `;`, siap dibuka di Excel). Tombol **Cetak** membuka dialog cetak browser (bisa disimpan sebagai PDF).
+5. Pada baris **Ekspor laporan**, pilih format yang diinginkan:
+   - **CSV (kompatibel Excel)** — delimiter `;` dengan BOM UTF-8;
+   - **Excel (.xlsx)** — berkas Excel asli dengan judul & header tebal;
+   - **PDF (siap cetak)** — dokumen A4 yang dirender server.
+6. Klik salah satu tombol bagian: **Ringkasan** (metrik utama, arus kas bulanan, pemasukan per metode + porsi, pengeluaran per kategori, umur tunggakan), **Pemasukan**, **Pengeluaran**, **Piutang**, atau **Hunian & Booking**. Laporan diunduh sesuai filter periode & properti yang sedang aktif.
+7. Tombol **Cetak** di kanan atas tetap membuka dialog cetak browser (bisa disimpan sebagai PDF).
 
 > Ingat: laporan berbasis kas. DP dihitung sekali saat diterima; saat DP dialokasikan ke tagihan pertama, nilainya tidak dihitung lagi sebagai pemasukan sewa.
 
@@ -346,7 +361,7 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 - Antrean email diproses (`queue:work --stop-when-empty` tiap menit).
 
 **Bulanan**
-- Tinjau laporan **Keuangan** (pemasukan, pengeluaran, laba-rugi, piutang & umur tunggakan) dan ekspor CSV untuk arsip.
+- Tinjau laporan **Keuangan** (pemasukan, pengeluaran, laba-rugi, piutang & umur tunggakan) dan ekspor CSV/XLSX/PDF untuk arsip.
 - Tinjau **Hunian & Booking**; tinjau **Audit Staf** (owner) bila perlu.
 - Cadangkan database dan folder `storage/app` (lihat [`DEPLOY_CPANEL.md`](DEPLOY_CPANEL.md)).
 
@@ -364,7 +379,10 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | QRIS ditolak saat disimpan | Payload tidak lengkap/CRC salah. Salin ulang payload resmi secara utuh atau unggah gambar QRIS; pastikan QRIS milik merchant sendiri. |
 | QRIS dinamis tidak bisa discan di dompet tertentu | Uji dengan nominal kecil dan coba dompet/bank lain; modifikasi payload statis bergantung pada penerbit. Gunakan transfer bank sebagai cadangan. |
 | Tautan undangan kedaluwarsa | Owner membuka **Staf** (atau **Penghuni**) → **Kirim ulang undangan**; tautan baru berlaku 7 hari. |
-| Kata sandi lupa | Belum ada reset mandiri. Owner dapat mengirim ulang undangan (akun yang belum aktif) atau minta admin mereset lewat server. |
+| Kata sandi lupa | Buka `/masuk` → **Lupa kata sandi?** → masukkan email → ikuti tautan di email (berlaku 60 menit, sekali pakai). Bila email tidak masuk, periksa Spam atau minta admin memeriksa mailer/log. Akun yang belum aktif harus diundang ulang oleh owner. |
+| Tautan reset kata sandi kedaluwarsa / sudah dipakai | Buka `/lupa-sandi` lagi untuk meminta tautan baru; tautan lama otomatis tidak berlaku setelah tautan baru dibuat. |
+| Email reset/pengingat tidak masuk (lokal) | Dengan `MAIL_MAILER=log` email tidak dikirim nyata; buka `storage/logs/laravel.log` untuk melihat tautan. Di produksi atur SMTP di `.env`. |
+| Ingin mengingatkan penghuni yang menunggak | Buka **Tagihan** → detail tagihan → **Ingatkan via WhatsApp** (atau tautan di daftar tagihan). Pesan sudah berisi rincian tagihan; kirim dari WhatsApp Anda. |
 | Laporan tidak menampilkan angka keuangan | Akun staf membutuhkan izin `reports.finance` (preset Keuangan/Admin Properti); staf Operasional hanya melihat laporan dasar. |
 | Foto properti tidak tampil setelah pindah host | Jalankan `php artisan storage:link` dan pastikan `APP_URL` sesuai domain. |
 | Tagihan tidak bertambah otomatis | Pastikan Cron `php artisan schedule:run` berjalan tiap menit di server, atau klik **Generate tagihan** manual. |

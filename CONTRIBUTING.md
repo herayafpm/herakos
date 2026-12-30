@@ -20,8 +20,13 @@ Terima kasih telah tertarik berkontribusi! Proyek ini terbuka untuk perbaikan bu
    ```bash
    php artisan test
    vendor/bin/pint --format agent
+   npx tsc --noEmit
    npm run build
+   # E2E (opsional tapi disarankan bila mengubah alur UI):
+   php artisan migrate:fresh --seed --force && php artisan storage:link
+   npm run test:e2e          # lokal dengan Chrome: PLAYWRIGHT_CHANNEL=chrome
    ```
+   CI (`.github/workflows/ci.yml`) menjalankan pemeriksaan yang sama pada setiap push/PR ke `main`.
 5. Commit dengan pesan yang jelas (disarankan format [Conventional Commits](https://www.conventionalcommits.org/), mis. `fix: tangani DP nol saat konversi booking`).
 6. Push branch dan buka **Pull Request** ke `main` dengan menjelaskan:
    - masalah yang diselesaikan / fitur yang ditambahkan;
@@ -49,6 +54,7 @@ Terima kasih telah tertarik berkontribusi! Proyek ini terbuka untuk perbaikan bu
 - Dokumentasi pengguna & fitur: `docs/FITUR.md`, `docs/PANDUAN_PENGGUNAAN.md`.
 - Panduan deploy: `docs/DEPLOY_CPANEL.md`.
 - Catatan pengembangan & rencana: `docs/RENCANA.md`.
+- Riwayat perubahan: `CHANGELOG.md` (tambahkan entri di bagian `[Unreleased]` untuk perubahan baru).
 - Bila mengubah tampilan utama, perbarui tangkapan layar terkait di `docs/screenshots/` (ambil dari data demo, tanpa data pribadi).
 
 Dengan berkontribusi, Anda menyetujui bahwa kontribusi Anda dilisensikan di bawah lisensi MIT proyek ini.

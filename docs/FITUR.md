@@ -32,7 +32,7 @@ Dirender server dengan Blade + Tailwind CSS + Alpine.js sehingga ramah mesin pen
 
 **WhatsApp:** hanya tautan `wa.me` (helper `wa_link()` menormalkan `08xx`/`8xx`/`62xx` → `62xx`). Tidak ada API/gateway WhatsApp; tombol membuka chat dengan template pesan yang sudah terisi.
 
-> Tangkapan layar: [`01-beranda.jpg`](screenshots/01-beranda.jpg), [`02-cari-properti.jpg`](screenshots/02-cari-properti.jpg), [`03-detail-properti.jpg`](screenshots/03-detail-properti.jpg), [`03b-detail-unit.jpg`](screenshots/03b-detail-unit.jpg), [`06-beranda-mobile.jpg`](screenshots/06-beranda-mobile.jpg).
+> Tangkapan layar: [`01-beranda.jpg`](screenshots/01-beranda.jpg), [`02-cari-properti.jpg`](screenshots/02-cari-properti.jpg), [`03-detail-properti.jpg`](screenshots/03-detail-properti.jpg), [`03b-detail-unit.jpg`](screenshots/03b-detail-unit.jpg), [`05-masuk.jpg`](screenshots/05-masuk.jpg), [`05b-lupa-sandi.jpg`](screenshots/05b-lupa-sandi.jpg), [`06-beranda-mobile.jpg`](screenshots/06-beranda-mobile.jpg).
 
 ## 3. Booking Online dengan DP
 
@@ -137,6 +137,7 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
 - Tombol **Generate tagihan** di menu Tagihan menjalankan proses yang sama secara manual.
 - Tagihan dapat dibatalkan (kecuali sudah ada pembayaran terverifikasi) dan tagihan belum bayar dapat dibatalkan saat kontrak diakhiri.
 - **Pengingat email** (`reminders:send` harian 08:00): H-3 sebelum jatuh tempo, pada hari jatuh tempo, dan setelah lewat jatuh tempo (diulang tiap 7 hari selama belum lunas). Penanda disimpan di kolom `reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at`.
+- **Pengingat WhatsApp manual**: tagihan belum lunas (unpaid/partial) dengan nomor telepon penghuni menampilkan tautan **Ingatkan via WhatsApp** di daftar & detail tagihan. Tautan `wa.me` berisi pesan siap kirim: nama penghuni, nomor tagihan, properti/unit, sisa tagihan, status jatuh tempo, dan arahan membayar lewat portal. Tidak ada pengiriman otomatis; staf menekan tautan dan mengirim dari WhatsApp pribadi.
 
 ## 8. Pengeluaran
 
@@ -152,7 +153,7 @@ Semua laporan mengikuti prinsip **berbasis kas** dan dibatasi pada properti yang
 
 | Tab | Isi |
 | --- | --- |
-| **Keuangan** | Ringkasan pemasukan (kas), pengeluaran, laba-rugi kas, piutang belum lunas, DP booking diterima, pendapatan sewa (`pemasukan − DP`), pembayaran menunggu verifikasi, total piutang tercatat; arus kas bulanan; pemasukan per metode; rincian pemasukan (pembayaran terverifikasi); pengeluaran per kategori; daftar piutang & umur tunggakan; rincian pengeluaran |
+| **Keuangan** | Ringkasan pemasukan (kas), pengeluaran, laba-rugi kas, piutang belum lunas, DP booking diterima, pendapatan sewa (`pemasukan − DP`), pembayaran menunggu verifikasi, total piutang tercatat; arus kas bulanan; pemasukan per metode beserta porsi (%); rincian pemasukan (pembayaran terverifikasi); pengeluaran per kategori; daftar piutang & umur tunggakan; rincian pengeluaran |
 | **Hunian & Booking** | Total unit, unit aktif, terisi, tersedia, maintenance, nonaktif, tingkat hunian per properti; ringkasan booking per status |
 | **Audit Staf** (owner) | Log aktivitas: waktu, pengguna, properti, aksi, deskripsi |
 
@@ -165,7 +166,13 @@ Semua laporan mengikuti prinsip **berbasis kas** dan dibatasi pada properti yang
 - **Umur tunggakan** dikelompokkan `1–30 hari`, `31–60 hari`, `> 60 hari` (yang belum jatuh tempo masuk kelompok "Belum jatuh tempo" pada ringkasan laporan).
 - Filter properti hanya menampilkan properti yang dapat diakses pengguna; staf non-owner tidak dapat membuka `/manage/properti/baru`, `/manage/staf`, `/manage/qris`, atau `/manage/pengaturan`.
 
-**Ekspor:** CSV delimiter `;` + BOM UTF-8 (langsung rapi di Excel) untuk pemasukan, pengeluaran, piutang, serta hunian & booking; tombol **Cetak** memakai dialog cetak browser (bisa disimpan sebagai PDF).
+**Ekspor laporan** (pilih format lalu klik bagian yang diinginkan; mengikuti filter periode & properti aktif):
+- **CSV** — delimiter `;` + BOM UTF-8, langsung rapi di Excel berbahasa Indonesia.
+- **Excel (`.xlsx`)** — berkas Office Open XML asli (satu sheet per bagian, judul & header tebal) yang dibuat tanpa dependensi spreadsheet tambahan.
+- **PDF** — dirender server-side dengan Dompdf (A4, header laporan, periode, cakupan properti, tabel dengan header berulang antar halaman).
+- Bagian yang tersedia: **Ringkasan Keuangan** (metrik utama, arus kas bulanan, pemasukan per metode + porsi, pengeluaran per kategori, umur tunggakan), **Pemasukan**, **Pengeluaran**, **Piutang**, dan **Hunian & Booking**.
+- Otorisasi ekspor mengikuti izin laporan: staf tanpa `reports.finance` mendapat 403 untuk bagian keuangan dan hanya dapat mengekspor Hunian & Booking. Nilai `section`/`format` yang tidak dikenal jatuh ke default aman (`income`/`csv`).
+- Tombol **Cetak** tetap tersedia untuk mencetak halaman laporan dari browser.
 
 > Tangkapan layar: [`14-laporan.jpg`](screenshots/14-laporan.jpg).
 
@@ -218,7 +225,19 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
 - Form "Tanya / ingin survei" di halaman detail properti menyimpan prospek (nama, telepon, email, properti, unit opsional, pesan).
 - Staf dengan `inquiries.manage` dapat melihat daftar prospek, mengubah status (`new`, `contacted`, `closed`), membuka chat WhatsApp (`wa.me`), dan menghapus prospek.
 
-## 14. Notifikasi & Scheduler
+## 14. Akun & Reset Kata Sandi
+
+- **Login/logout** dengan rate limit 10 percobaan/menit; akun nonaktif (`is_active = false`) ditolak dan diarahkan sesuai peran setelah masuk.
+- **Undangan aktivasi** staf & penghuni: token acak 64 karakter, berlaku 7 hari, sekali pakai; tautan juga ditampilkan sebagai flash di dashboard.
+- **Lupa kata sandi mandiri** (`/lupa-sandi` → tautan email → `/reset-sandi/{token}?email=...`):
+  - email yang dimasukkan selalu mendapat pesan yang sama (tidak membocorkan apakah email terdaftar); hanya akun **aktif** yang dibuatkan token & dikirimi email;
+  - token acak 64 karakter disimpan dalam bentuk **hash** di tabel `password_reset_tokens`, berlaku **60 menit**, dan dihapus setelah berhasil dipakai (sekali pakai);
+  - halaman reset menampilkan formulir kata sandi baru (minimal 8 karakter + konfirmasi); tautan yang salah/kedaluwarsa menampilkan ajakan meminta tautan baru;
+  - rate limit 6 permintaan/menit untuk kirim tautan maupun reset; `remember_token` dirotasi dan aktivitas dicatat di audit log;
+  - email dikirim lewat `notify_email()`; di lokal dengan `MAIL_MAILER=log` tautan tercatat di `storage/logs/laravel.log`, di produksi gunakan SMTP.
+- **Profil** (`/profil`): ubah nama, email, nomor telepon, dan kata sandi (memasukkan kata sandi saat ini).
+
+## 15. Notifikasi & Scheduler
 
 | Kejadian | Penerima | Keterangan |
 | --- | --- | --- |
@@ -244,29 +263,33 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 | `reminders:send` | `0 8 * * *` | Kirim pengingat tagihan |
 | `queue:work --stop-when-empty --tries=3` | tiap menit | Proses antrean email/notifikasi |
 
-## 15. Keamanan
+## 16. Keamanan
 
 - **Enkripsi payload QRIS** menggunakan `APP_KEY`; payload tidak pernah diekspos ke non-owner.
 - **File privat**: bukti pembayaran & kuitansi pengeluaran di `storage/app/private`, diakses lewat route dengan pengecekan izin properti.
-- **Rate limit**: login 10/menit, aktivasi undangan 10/menit, form publik (pertanyaan 10/menit, booking 12/menit, bayar 10/menit, batal tanpa limit khusus).
+- **Rate limit**: login 10/menit, aktivasi undangan 10/menit, kirim tautan reset & reset kata sandi 6/menit, form publik (pertanyaan 10/menit, booking 12/menit, bayar 10/menit, batal tanpa limit khusus).
+- **Reset kata sandi**: token disimpan sebagai hash bcrypt, kedaluwarsa 60 menit, sekali pakai, respons seragam untuk mencegah enumerasi email, dan hanya akun aktif yang dilayani.
 - **Otorisasi berlapis**: middleware `role`, pengecekan `AccessService::authorize()` per properti + izin granular, validasi kepemilikan data untuk penghuni. Pengecekan izin dilakukan **sebelum** validasi field pada aksi tulis agar pengguna tanpa izin selalu mendapat 403.
 - **Password** di-hash (cast `hashed`); token undangan acak 64 karakter, berlaku 7 hari, dan hanya dapat dipakai sekali.
 - **CSRF** Laravel aktif untuk semua form; request Inertia memakai meta `csrf-token`.
 
-## 16. Batasan Saat Ini & Rencana Pengembangan
+## 17. Batasan Saat Ini & Rencana Pengembangan
 
 **Batasan:**
 - Tidak ada integrasi payment gateway/QRIS API resmi — QRIS dimodifikasi dari payload statis merchant dan konfirmasi selalu manual.
 - WhatsApp hanya berupa tautan `wa.me` (tanpa pengiriman otomatis/API).
 - Hanya Rupiah & bahasa Indonesia; tanpa multi-currency/multi-bahasa.
-- Laporan berbasis kas (bukan akrual); ekspor baru CSV + cetak, belum XLSX/PDF server-side.
+- Laporan berbasis kas (bukan akrual); ekspor PDF membutuhkan ekstensi PHP `dom`/`gd`/`mbstring` (sudah termasuk kebutuhan aplikasi).
+- Email (termasuk tautan reset kata sandi & pengingat) membutuhkan mailer yang berfungsi; di lokal dengan `MAIL_MAILER=log` email tidak terkirim nyata.
 - Tanggal sewa dihitung per siklus penuh tanpa prorata.
 - Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
 - Kompatibilitas QRIS dinamis bergantung pada penerbit/dompet — wajib diuji scan nyata sebelum dipakai produksi.
 
+**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, uji E2E Playwright, CI GitHub Actions, dan code splitting halaman Inertia.
+
 **Ide pengembangan lanjutan:**
-- Ekspor XLSX/PDF server-side, laporan arus kas per metode, dan grafik tren.
-- Pengingat via WhatsApp (tautan manual) atau template pesan otomatis.
-- Uji browser E2E otomatis (Playwright/Dusk) dan audit aksesibilitas.
+- Grafik tren pendapatan/piutang yang lebih interaktif dan ekspor multi-periode.
+- Pengiriman WhatsApp otomatis melalui penyedia resmi (opsional) dengan tetap mempertahankan verifikasi manual.
+- Audit aksesibilitas (WCAG) dan uji beban.
 - Dukungan multi-bahasa dan format tanggal/uang lain.
 - Integrasi payment gateway resmi (opsional) dengan tetap mempertahankan verifikasi manual.

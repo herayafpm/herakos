@@ -29,7 +29,9 @@ Buat arsip ZIP (kecuali folder di atas) atau gunakan Git/Deployment di cPanel.
 
 Di cPanel pastikan tersedia:
 
-1. **PHP 8.3 atau 8.4** (MultiPHP Manager). Ekstensi wajib: `pdo_mysql`, `mysqli`, `mbstring`, `openssl`, `gd` (dengan JPEG/PNG), `fileinfo`, `intl`, `zip`, `curl`, `exif`, `ctype`, `tokenizer`, `xml`, `dom`.
+1. **PHP 8.3 atau 8.4** (MultiPHP Manager). Ekstensi wajib: `pdo_mysql`, `mysqli`, `mbstring`, `openssl`, `gd` (dengan JPEG/PNG/WebP), `fileinfo`, `intl`, `zip`, `curl`, `exif`, `ctype`, `tokenizer`, `xml`, `dom`, `zlib`.
+   - Ekspor **PDF** memakai Dompdf (membutuhkan `dom`, `gd`, `mbstring`); ekspor **Excel (.xlsx)** memakai `ZipArchive` (membutuhkan `zip`). Pastikan semuanya aktif di MultiPHP.
+   - `pdo_sqlite`/`sqlite3` hanya diperlukan bila ingin mencoba SQLite di server (produksi memakai MySQL).
 2. **MySQL Database** (MySQL Databases): buat database + user, beri `ALL PRIVILEGES`.
 3. **Cron Jobs**.
 4. **Terminal / SSH** (disarankan) untuk Composer dan Artisan. Jika tidak tersedia, gunakan "Run PHP" via cron sekali jalan atau minta bantuan support hosting.
@@ -230,7 +232,24 @@ Bukti pembayaran maksimal **5 MB** (jpg, jpeg, png, pdf), foto properti juga dib
 - Batasi akses `/manage`, `/portal`, `/masuk` sesuai kebutuhan (rate limit login 10 percobaan/menit sudah aktif).
 - Semua pembayaran (QRIS maupun transfer) dikonfirmasi **manual** oleh staf berizin; tidak ada webhook/settlement otomatis.
 
-## 11. Troubleshooting Cepat
+## 11. Checklist Go-Live
+
+Centang semuanya sebelum mengumumkan situs ke pelanggan:
+
+- [ ] **Uji scan QRIS nyata**: buka `/manage/qris` → Preview nominal kecil (mis. Rp 1.000–Rp 5.000) → scan dengan minimal dua aplikasi dompet/bank berbeda. Pastikan nominal yang muncul di aplikasi sama persis. Sediakan transfer bank sebagai cadangan.
+- [ ] **Ganti data demo**: hapus akun `@herakos.test` & seluruh data contoh (properti, unit, penghuni, booking, tagihan, pengeluaran), lalu isi properti, rekening, QRIS, dan konten situs yang sebenarnya lewat dashboard.
+- [ ] **Akun owner asli** dibuat (lihat Bagian 5) dengan kata sandi kuat; akun demo tidak dipakai di produksi.
+- [ ] **`.env` produksi**: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://domainanda.com`, `APP_NAME=Herakos`, kredensial MySQL, SMTP nyata, `SESSION_SECURE_COOKIE=true` (setelah HTTPS aktif).
+- [ ] **Cache konfigurasi**: `php artisan optimize:clear && php artisan config:cache && php artisan route:cache && php artisan view:cache`.
+- [ ] **`APP_KEY` dibackup** dan tidak akan diganti setelah QRIS tersimpan (payload QRIS terenkripsi dengan kunci ini).
+- [ ] **Cron `schedule:run`** berjalan tiap menit dengan binary PHP 8.3/8.4 yang benar; cek `php artisan schedule:list` dan log.
+- [ ] **`storage:link`** aktif: foto properti tampil di website publik; bukti pembayaran privat tidak dapat diakses lewat URL `/storage/...` (coba buka URL bukti langsung → harus 403/404).
+- [ ] **Uji alur utama**: undangan staf & penghuni, reset kata sandi via SMTP, booking publik → unggah bukti DP → verifikasi → check-in → tagihan pertama → portal penghuni membayar → verifikasi → laporan kas.
+- [ ] **Ekspor laporan** CSV/XLSX/PDF berhasil dari server (cek `storage/logs/laravel.log` bila gagal).
+- [ ] **HTTPS + redirect** aktif, `robots.txt` dan `sitemap.xml` mengarah ke domain produksi.
+- [ ] **Backup** database MySQL + `storage/app` + `.env` terjadwal, dan tes restore sekali.
+
+## 12. Troubleshooting Cepat
 
 | Gejala | Penyebab umum | Solusi |
 |---|---|---|
@@ -242,3 +261,7 @@ Bukti pembayaran maksimal **5 MB** (jpg, jpeg, png, pdf), foto properti juga dib
 | Login selalu kembali ke halaman masuk | `SESSION_SECURE_COOKIE=true` padahal belum HTTPS, atau session driver database belum migrasi | Set `false` sementara / cek HTTPS / jalankan `php artisan migrate --force` |
 | QRIS valid ditolak saat disimpan | Payload terpotong/tercampur spasi baris atau CRC salah | Salin ulang payload utuh dari sumber resmi; upload gambar QRIS agar dibaca otomatis oleh `jsqr` |
 | Error "No application encryption key" | `.env` belum diisi `APP_KEY` | `php artisan key:generate --force` lalu `php artisan config:cache` |
+| Ekspor PDF gagal / 500 | Ekstensi `dom`/`gd`/`mbstring` tidak aktif, atau direktori cache Dompdf tidak dapat ditulis | Aktifkan ekstensi di MultiPHP, cek `storage/logs/laravel.log`, pastikan `vendor/dompdf/dompdf/lib/fonts` dapat ditulis (atau jalankan `composer install --no-dev` ulang) |
+| Ekspor Excel (.xlsx) gagal | Ekstensi `zip` tidak aktif | Aktifkan ekstensi `zip` di MultiPHP lalu restart PHP-FPM |
+| Email reset kata sandi tidak masuk | SMTP belum benar / masuk folder spam / `MAIL_MAILER=log` | Periksa konfigurasi SMTP di `.env` & log; di lokal tautan reset ada di `storage/logs/laravel.log` |
+| `dompdf/dompdf` tidak ditemukan setelah update | `vendor/` lama belum diperbarui | Jalankan `composer install --no-dev --optimize-autoloader` lalu `php artisan optimize:clear` |
