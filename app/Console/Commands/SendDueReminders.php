@@ -88,6 +88,7 @@ class SendDueReminders extends Command
                 ],
                 route('portal.invoices.show', $invoice),
                 'Bayar tagihan',
+                'invoice',
             );
 
             $invoice->forceFill($update)->saveQuietly();

@@ -136,6 +136,8 @@
                     <li><a href="{{ route('home') }}" class="hover:text-emerald-700">Beranda</a></li>
                     <li><a href="{{ route('public.properties.index') }}" class="hover:text-emerald-700">Cari Properti</a></li>
                     <li><a href="{{ route('login') }}" class="hover:text-emerald-700">Masuk Pengelola / Penghuni</a></li>
+                    <li><a href="{{ route('legal.privacy') }}" class="hover:text-emerald-700">Kebijakan Privasi</a></li>
+                    <li><a href="{{ route('legal.terms') }}" class="hover:text-emerald-700">Syarat &amp; Ketentuan</a></li>
                 </ul>
             </div>
             <div>

@@ -165,6 +165,7 @@ class BillingService
                     ],
                     null,
                     null,
+                    'invoice',
                 );
             }
 

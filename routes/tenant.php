@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\PaymentReceiptController;
 use App\Http\Controllers\Tenant\InvoiceController;
 use App\Http\Controllers\Tenant\PortalController;
+use App\Http\Controllers\Tenant\RenewalController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:tenant'])
@@ -15,4 +17,8 @@ Route::middleware(['auth', 'role:tenant'])
             ->middleware('throttle:10,1')
             ->name('invoices.pay');
         Route::get('/pembayaran', [PortalController::class, 'payments'])->name('payments.index');
+        Route::get('/pembayaran/{payment}/kuitansi', [PaymentReceiptController::class, 'portal'])->name('payments.receipt');
+
+        Route::get('/perpanjangan', [RenewalController::class, 'index'])->name('renewal.index');
+        Route::post('/perpanjangan', [RenewalController::class, 'store'])->middleware('throttle:10,1')->name('renewal.store');
     });

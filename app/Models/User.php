@@ -23,6 +23,19 @@ class User extends Authenticatable
     public const ROLE_TENANT = 'tenant';
 
     /**
+     * Kategori notifikasi push yang dapat diatur pengguna.
+     *
+     * @var array<string, string>
+     */
+    public const PUSH_CATEGORIES = [
+        'booking' => 'Booking & perpanjangan sewa',
+        'payment' => 'Pembayaran & verifikasi',
+        'invoice' => 'Tagihan & pengingat',
+        'inquiry' => 'Pesan & prospek',
+        'account' => 'Akun & keamanan',
+    ];
+
+    /**
      * @var list<string>
      */
     protected $fillable = [
@@ -31,6 +44,7 @@ class User extends Authenticatable
         'password',
         'role',
         'phone',
+        'notification_preferences',
         'is_active',
     ];
 
@@ -50,8 +64,34 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'notification_preferences' => 'array',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public function pushPreferences(): array
+    {
+        $defaults = array_fill_keys(array_keys(self::PUSH_CATEGORIES), true);
+        $saved = is_array($this->notification_preferences) ? $this->notification_preferences : [];
+
+        return array_merge($defaults, array_intersect_key($saved, $defaults));
+    }
+
+    public function wantsPushFor(string $category): bool
+    {
+        if (! array_key_exists($category, self::PUSH_CATEGORIES)) {
+            return true;
+        }
+
+        return (bool) ($this->pushPreferences()[$category] ?? true);
+    }
+
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
     }
 
     public function tenant(): HasOne

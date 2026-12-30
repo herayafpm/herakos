@@ -38,7 +38,7 @@ class InvitationService
             ],
         };
 
-        notify_email($user->email, "Undangan bergabung di {$siteName}", $lines, $url, 'Aktifkan akun');
+        notify_email($user->email, "Undangan bergabung di {$siteName}", $lines, $url, 'Aktifkan akun', 'account');
 
         $this->access->logActivity(
             'invitation.sent',

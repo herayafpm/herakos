@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/keluar', [LoginController::class, 'logout'])->name('logout');
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil/notifikasi', [ProfileController::class, 'updateNotifications'])->name('profile.notifications.update');
 
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifikasi/terbaru', [NotificationController::class, 'latest'])->name('notifications.latest');
@@ -33,4 +34,6 @@ Route::middleware('auth')->group(function (): void {
 
     Route::post('/notifikasi/push/langganan', [PushSubscriptionController::class, 'store'])->name('notifications.push.subscribe');
     Route::delete('/notifikasi/push/langganan', [PushSubscriptionController::class, 'destroy'])->name('notifications.push.unsubscribe');
+    Route::post('/notifikasi/push/uji', [PushSubscriptionController::class, 'testPush'])->middleware('throttle:5,1')->name('notifications.push.test');
+    Route::delete('/notifikasi/push/perangkat/{device}', [PushSubscriptionController::class, 'destroyDevice'])->name('notifications.push.devices.destroy');
 });

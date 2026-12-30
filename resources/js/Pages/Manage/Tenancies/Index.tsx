@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Eye, Plus } from 'lucide-react';
+import { CalendarClock, Check, Eye, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, EmptyState, Field, Modal, PageHeader, formatDate, formatRupiah } from '../../../Components/ui';
 
@@ -47,8 +47,26 @@ interface TenantOpt {
     phone: string | null;
 }
 
+interface RenewalRow {
+    id: number;
+    tenancy_id: number;
+    property: string | null;
+    unit: string | null;
+    tenant: string | null;
+    current_end_date: string | null;
+    duration_count: number;
+    cycle_label: string;
+    proposed_start_date: string;
+    proposed_end_date: string;
+    proposed_amount: number;
+    note: string | null;
+    created_label: string | null;
+    can_review: boolean;
+}
+
 interface Props {
     tenancies: TenancyRow[];
+    renewals: RenewalRow[];
     properties: PropertyOpt[];
     filters: { property_id: number | null; status: string };
     options: { units: UnitOpt[]; tenants: TenantOpt[] };
@@ -281,10 +299,31 @@ function CreateTenancyModal({
     );
 }
 
-export default function TenanciesIndex({ tenancies, properties, filters, options }: Props) {
+export default function TenanciesIndex({ tenancies, renewals, properties, filters, options }: Props) {
     const [modalOpen, setModalOpen] = useState(false);
+    const [rejectTarget, setRejectTarget] = useState<RenewalRow | null>(null);
+    const rejectForm = useForm({ review_note: '' });
 
     const hasManage = tenancies.some((tenancy) => tenancy.can_manage) || properties.length > 0;
+
+    const approveRenewal = (renewal: RenewalRow) => {
+        router.post(`/manage/perpanjangan/${renewal.id}/setujui`, {}, { preserveScroll: true });
+    };
+
+    const submitReject = (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!rejectTarget) {
+            return;
+        }
+
+        rejectForm.post(`/manage/perpanjangan/${rejectTarget.id}/tolak`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setRejectTarget(null);
+                rejectForm.reset();
+            },
+        });
+    };
 
     const applyFilter = (key: 'property_id' | 'status', value: string) => {
         const next: Record<string, string> = {};
@@ -328,6 +367,56 @@ export default function TenanciesIndex({ tenancies, properties, filters, options
                     </button>
                 ) : null}
             </PageHeader>
+
+            {renewals.length > 0 ? (
+                <div className="hk-card mb-6 overflow-hidden">
+                    <div className="flex items-center gap-2 border-b border-slate-100 bg-amber-50/50 px-4 py-3.5 sm:px-5">
+                        <CalendarClock className="h-4 w-4 text-amber-600" />
+                        <h2 className="text-sm font-extrabold text-slate-900">Pengajuan perpanjangan sewa</h2>
+                        <span className="ml-auto rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">{renewals.length} menunggu</span>
+                    </div>
+                    <ul className="divide-y divide-slate-100">
+                        {renewals.map((renewal) => (
+                            <li key={renewal.id} className="flex flex-col gap-3 px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+                                <div className="min-w-0">
+                                    <p className="text-sm font-bold text-slate-900">
+                                        {renewal.tenant ?? '-'} <span className="font-normal text-slate-400">·</span>{' '}
+                                        <span className="font-semibold text-slate-700">
+                                            {renewal.property ?? '-'} · {renewal.unit ?? '-'}
+                                        </span>
+                                    </p>
+                                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                                        Usulan: <span className="font-semibold text-slate-900">{formatDate(renewal.proposed_start_date)} – {formatDate(renewal.proposed_end_date)}</span> (
+                                        {renewal.duration_count} {renewal.cycle_label}) · total{' '}
+                                        <span className="font-semibold text-slate-900">{formatRupiah(renewal.proposed_amount)}</span>
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] text-slate-400">
+                                        Berakhir saat ini: {formatDate(renewal.current_end_date)} · diajukan {renewal.created_label ?? '-'}
+                                    </p>
+                                    {renewal.note ? <p className="mt-1 text-xs text-slate-500">Catatan penghuni: {renewal.note}</p> : null}
+                                </div>
+                                {renewal.can_review ? (
+                                    <div className="flex shrink-0 flex-wrap gap-2">
+                                        <button type="button" onClick={() => approveRenewal(renewal)} className="hk-btn hk-btn-primary hk-btn-sm">
+                                            <Check className="h-3.5 w-3.5" /> Setujui
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                rejectForm.reset();
+                                                setRejectTarget(renewal);
+                                            }}
+                                            className="hk-btn hk-btn-secondary hk-btn-sm text-rose-600"
+                                        >
+                                            <X className="h-3.5 w-3.5" /> Tolak
+                                        </button>
+                                    </div>
+                                ) : null}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
 
             <div className="hk-card overflow-hidden">
                 {tenancies.length === 0 ? (
@@ -403,6 +492,34 @@ export default function TenanciesIndex({ tenancies, properties, filters, options
                     defaultPropertyId={filters.property_id}
                 />
             ) : null}
+
+            <Modal open={rejectTarget !== null} onClose={() => setRejectTarget(null)} title="Tolak pengajuan perpanjangan">
+                <form onSubmit={submitReject} className="space-y-4">
+                    {rejectTarget ? (
+                        <p className="text-sm leading-6 text-slate-600">
+                            Tolak pengajuan perpanjangan dari <span className="font-semibold text-slate-900">{rejectTarget.tenant}</span> untuk{' '}
+                            {rejectTarget.property} · {rejectTarget.unit}?
+                        </p>
+                    ) : null}
+                    <Field label="Alasan penolakan (opsional)" error={rejectForm.errors.review_note}>
+                        <textarea
+                            rows={3}
+                            value={rejectForm.data.review_note}
+                            onChange={(event) => rejectForm.setData('review_note', event.target.value)}
+                            className="hk-input"
+                            placeholder="Contoh: unit akan digunakan untuk renovasi / harga sewa berubah."
+                        />
+                    </Field>
+                    <div className="flex justify-end gap-2">
+                        <button type="button" onClick={() => setRejectTarget(null)} className="hk-btn hk-btn-secondary">
+                            Batal
+                        </button>
+                        <button type="submit" disabled={rejectForm.processing} className="hk-btn hk-btn-danger">
+                            {rejectForm.processing ? 'Memproses...' : 'Tolak pengajuan'}
+                        </button>
+                    </div>
+                </form>
+            </Modal>
         </>
     );
 }

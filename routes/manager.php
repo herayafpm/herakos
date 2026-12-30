@@ -8,12 +8,14 @@ use App\Http\Controllers\Manager\InvoiceController;
 use App\Http\Controllers\Manager\PaymentController;
 use App\Http\Controllers\Manager\PropertyController;
 use App\Http\Controllers\Manager\QrisController;
+use App\Http\Controllers\Manager\RenewalController;
 use App\Http\Controllers\Manager\ReportController;
 use App\Http\Controllers\Manager\SettingController;
 use App\Http\Controllers\Manager\StaffController;
 use App\Http\Controllers\Manager\TenancyController;
 use App\Http\Controllers\Manager\TenantController;
 use App\Http\Controllers\Manager\UnitController;
+use App\Http\Controllers\PaymentReceiptController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:manager,staff'])
@@ -46,6 +48,9 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::get('/kontrak/{tenancy}', [TenancyController::class, 'show'])->name('tenancies.show');
         Route::post('/kontrak/{tenancy}/akhiri', [TenancyController::class, 'end'])->name('tenancies.end');
 
+        Route::post('/perpanjangan/{renewal}/setujui', [RenewalController::class, 'approve'])->name('renewals.approve');
+        Route::post('/perpanjangan/{renewal}/tolak', [RenewalController::class, 'reject'])->name('renewals.reject');
+
         Route::get('/booking', [BookingController::class, 'index'])->name('bookings.index');
         Route::post('/booking/{booking}/batalkan', [BookingController::class, 'cancel'])->name('bookings.cancel');
         Route::post('/booking/{booking}/check-in', [BookingController::class, 'convert'])->name('bookings.convert');
@@ -58,6 +63,7 @@ Route::middleware(['auth', 'role:manager,staff'])
 
         Route::get('/pembayaran', [PaymentController::class, 'index'])->name('payments.index');
         Route::get('/pembayaran/{payment}/bukti', [PaymentController::class, 'proof'])->name('payments.proof');
+        Route::get('/pembayaran/{payment}/kuitansi', [PaymentReceiptController::class, 'manager'])->name('payments.receipt');
         Route::post('/pembayaran/{payment}/verifikasi', [PaymentController::class, 'verify'])->name('payments.verify');
         Route::post('/pembayaran/{payment}/tolak', [PaymentController::class, 'reject'])->name('payments.reject');
 

@@ -10,10 +10,12 @@ use App\Models\Payment;
 use App\Models\Property;
 use App\Models\PropertyQris;
 use App\Models\Unit;
+use App\Notifications\AppMailNotification;
 use App\Services\BookingService;
 use Database\Factories\PropertyQrisFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -403,5 +405,75 @@ class PublicSiteTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertSame(Booking::STATUS_CANCELLED, $booking->fresh()->status);
+    }
+
+    public function test_legal_pages_are_available_and_linked_from_the_public_site(): void
+    {
+        $this->get('/kebijakan-privasi')
+            ->assertOk()
+            ->assertSee('Kebijakan Privasi')
+            ->assertSee('Data yang Kami Kumpulkan');
+
+        $this->get('/syarat-ketentuan')
+            ->assertOk()
+            ->assertSee('Syarat &amp; Ketentuan', false)
+            ->assertSee('Booking Online');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Kebijakan Privasi')
+            ->assertSee('Syarat &amp; Ketentuan', false);
+    }
+
+    public function test_property_page_shows_map_embed_and_legal_consent_links(): void
+    {
+        $property = Property::factory()->create([
+            'slug' => 'kos-dengan-peta',
+            'latitude' => -7.0512,
+            'longitude' => 110.4381,
+        ]);
+
+        $this->get('/properti/kos-dengan-peta')
+            ->assertOk()
+            ->assertSee('output=embed', false)
+            ->assertSee('Peta lokasi '.$property->name)
+            ->assertSee('Kebijakan Privasi')
+            ->assertSee('Syarat &amp; Ketentuan', false);
+    }
+
+    public function test_custom_error_pages_are_branded(): void
+    {
+        $this->get('/halaman-yang-tidak-ada')->assertNotFound()->assertSee('Halaman tidak ditemukan')->assertSee('Herakos');
+
+        $titles = [
+            403 => 'Akses ditolak',
+            404 => 'Halaman tidak ditemukan',
+            419 => 'Sesi sudah berakhir',
+            429 => 'Terlalu banyak permintaan',
+            500 => 'Terjadi kesalahan server',
+            503 => 'Layanan sedang dalam pemeliharaan',
+        ];
+
+        foreach ($titles as $code => $title) {
+            $html = view('errors.'.$code)->render();
+            $this->assertStringContainsString($title, $html);
+            $this->assertStringContainsString('Herakos', $html);
+        }
+    }
+
+    public function test_notification_emails_use_herakos_branded_theme(): void
+    {
+        $html = (string) (new AppMailNotification(
+            'Undangan bergabung di Herakos',
+            ['Anda diundang untuk bergabung sebagai staf.'],
+            'https://example.test/undangan/token',
+            'Aktifkan akun',
+        ))->toMail(new AnonymousNotifiable)->render();
+
+        $this->assertStringContainsString('#047857', $html);
+        $this->assertStringContainsString('#f0fdfa', $html);
+        $this->assertStringNotContainsString('#16a34a', $html);
+        $this->assertStringContainsString('Herakos', $html);
+        $this->assertStringContainsString('Aktifkan akun', $html);
     }
 }

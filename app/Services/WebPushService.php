@@ -35,9 +35,9 @@ class WebPushService
     /**
      * Kirim notifikasi Web Push ke semua perangkat pengguna yang berlangganan.
      */
-    public function sendToUser(User $user, string $title, string $body, ?string $url = null): void
+    public function sendToUser(User $user, string $title, string $body, ?string $url = null, string $category = 'general'): void
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured() || ! $user->wantsPushFor($category)) {
             return;
         }
 

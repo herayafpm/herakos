@@ -3,6 +3,7 @@
 use App\Http\Controllers\Public\BookingController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\InquiryController;
+use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\PropertyController;
 use App\Models\Property;
 use Illuminate\Support\Facades\Route;
@@ -11,6 +12,9 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 
 Route::get('/properti', [PropertyController::class, 'index'])->name('public.properties.index');
 Route::get('/properti/{property:slug}', [PropertyController::class, 'show'])->name('public.properties.show');
+
+Route::get('/kebijakan-privasi', [LegalController::class, 'privacy'])->name('legal.privacy');
+Route::get('/syarat-ketentuan', [LegalController::class, 'terms'])->name('legal.terms');
 
 Route::post('/tanya', [InquiryController::class, 'store'])
     ->middleware('throttle:10,1')

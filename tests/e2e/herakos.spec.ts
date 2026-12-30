@@ -120,6 +120,10 @@ test.describe('Portal penghuni', () => {
 
         await page.goto('/portal/pembayaran');
         await expect(page.getByRole('heading', { name: 'Riwayat Pembayaran' })).toBeVisible();
+
+        await page.goto('/portal/perpanjangan');
+        await expect(page.getByRole('heading', { name: 'Perpanjangan Sewa', level: 1 })).toBeVisible();
+        await expect(page.getByText('Kontrak aktif').first()).toBeVisible();
     });
 });
 

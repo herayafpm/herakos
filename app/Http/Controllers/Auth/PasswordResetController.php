@@ -62,6 +62,7 @@ class PasswordResetController extends Controller
             ],
             $url,
             'Atur ulang kata sandi',
+            'account',
         );
 
         $this->access->logActivity(

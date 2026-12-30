@@ -63,6 +63,7 @@ class InquiryController extends Controller
                     $inquiry->message ? Str::limit($inquiry->message, 140) : 'Calon penyewa tertarik dengan properti ini.',
                 ],
                 '/manage/prospek',
+                'inquiry',
             );
         }
 

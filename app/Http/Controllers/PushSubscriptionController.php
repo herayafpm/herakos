@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\PushSubscription;
+use App\Notifications\AppDatabaseNotification;
+use App\Services\WebPushService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -49,5 +52,35 @@ class PushSubscriptionController extends Controller
             ->delete();
 
         return response()->json(['ok' => true, 'subscribed' => false]);
+    }
+
+    public function destroyDevice(Request $request, PushSubscription $device): RedirectResponse
+    {
+        abort_unless($device->user_id === $request->user()->id, 404);
+
+        $device->delete();
+
+        return back()->with('success', 'Perangkat notifikasi berhasil dihapus.');
+    }
+
+    public function testPush(Request $request, WebPushService $webPush): RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! $webPush->isConfigured()) {
+            return back()->with('error', 'Web Push belum dikonfigurasi di server (kunci VAPID belum diisi).');
+        }
+
+        if (! $user->pushSubscriptions()->exists()) {
+            return back()->with('error', 'Belum ada perangkat yang berlangganan. Aktifkan notifikasi lewat ikon lonceng terlebih dahulu.');
+        }
+
+        $title = 'Notifikasi uji Herakos';
+        $body = 'Jika Anda melihat pesan ini, notifikasi push di perangkat ini berfungsi dengan baik.';
+
+        $user->notify(new AppDatabaseNotification($title, $body, '/notifikasi', 'account'));
+        $webPush->sendToUser($user, $title, $body, '/notifikasi', 'general');
+
+        return back()->with('success', 'Notifikasi uji dikirim ke perangkat yang berlangganan.');
     }
 }

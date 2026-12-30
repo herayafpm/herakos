@@ -77,6 +77,11 @@ class Tenancy extends Model
         return $this->hasMany(Invoice::class)->orderBy('period_start');
     }
 
+    public function renewals(): HasMany
+    {
+        return $this->hasMany(TenancyRenewal::class)->latest();
+    }
+
     public function isCurrentlyOccupied(): bool
     {
         if ($this->status !== self::STATUS_ACTIVE) {

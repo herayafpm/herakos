@@ -116,6 +116,7 @@ class PortalController extends Controller
                 'invoice_id' => $payment->invoice_id,
                 'amount' => (float) $payment->amount,
                 'method_label' => $payment->methodLabel(),
+                'status' => $payment->status,
                 'status_label' => $payment->statusLabel(),
                 'status_color' => $payment->statusColor(),
                 'paid_at' => $payment->paid_at?->format('Y-m-d H:i'),

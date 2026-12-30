@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Check, FileImage, MessageCircle, Printer, Receipt, Wallet, X } from 'lucide-react';
+import { ArrowLeft, Check, FileImage, FileText, MessageCircle, Printer, Receipt, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Field, Modal, PageHeader, SectionCard, formatDate, formatDateTime, formatRupiah, todayString } from '../../../Components/ui';
 import type { PageProps } from '../../../types';
@@ -240,6 +240,16 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                                                 ) : null}
                                             </div>
                                             <div className="flex shrink-0 flex-wrap items-center gap-2 no-print">
+                                                {payment.status === 'verified' ? (
+                                                    <a
+                                                        href={`/manage/pembayaran/${payment.id}/kuitansi`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="hk-btn hk-btn-secondary hk-btn-sm"
+                                                    >
+                                                        <FileText className="h-3.5 w-3.5" /> Kuitansi
+                                                    </a>
+                                                ) : null}
                                                 {payment.proof_url ? (
                                                     <a href={payment.proof_url} target="_blank" rel="noreferrer" className="hk-btn hk-btn-secondary hk-btn-sm">
                                                         <FileImage className="h-3.5 w-3.5" /> Bukti

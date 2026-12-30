@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PushSubscription;
+use App\Services\WebPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,9 +22,22 @@ class NotificationController extends Controller
             ->paginate(20)
             ->through(fn (DatabaseNotification $notification): array => $this->present($notification));
 
+        $pushDevices = $user->pushSubscriptions()
+            ->latest()
+            ->get()
+            ->map(fn (PushSubscription $device): array => [
+                'id' => $device->id,
+                'user_agent' => $device->user_agent,
+                'created_at' => $device->created_at?->format('Y-m-d H:i'),
+                'created_label' => $device->created_at?->diffForHumans(),
+            ])
+            ->all();
+
         return Inertia::render('Notifications/Index', [
             'items' => $items,
             'unread_count' => $user->unreadNotifications()->count(),
+            'push_devices' => $pushDevices,
+            'push_enabled' => app(WebPushService::class)->isConfigured(),
         ]);
     }
 

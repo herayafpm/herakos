@@ -122,5 +122,6 @@ test.describe('Notifikasi in-app', () => {
         await expect(page).toHaveURL(/\/notifikasi$/);
         await expect(page.getByRole('heading', { name: 'Notifikasi', exact: true, level: 1 })).toBeVisible();
         await expect(page.getByText('Pesan baru dari Tamu E2E').first()).toBeVisible();
+        await expect(page.getByText('Notifikasi Web Push').first()).toBeVisible();
     });
 });

@@ -1,12 +1,21 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Save } from 'lucide-react';
+import { BellRing, Save } from 'lucide-react';
 import { Field, PageHeader, SectionCard } from '../Components/ui';
 
 interface Props {
     profile: { name: string; email: string; phone: string | null; role_label: string };
+    pushPreferences: Record<string, boolean>;
+    pushCategories: Record<string, string>;
 }
 
-export default function Profile({ profile }: Props) {
+export default function Profile({ profile, pushPreferences, pushCategories }: Props) {
+    const prefForm = useForm({ preferences: { ...pushPreferences } });
+
+    const submitPreferences = (event: React.FormEvent) => {
+        event.preventDefault();
+        prefForm.put('/profil/notifikasi', { preserveScroll: true });
+    };
+
     const form = useForm({
         name: profile.name,
         email: profile.email,
@@ -81,6 +90,40 @@ export default function Profile({ profile }: Props) {
                         {form.processing ? 'Menyimpan...' : 'Simpan perubahan'}
                     </button>
                 </div>
+            </form>
+
+            <form onSubmit={submitPreferences} className="mt-6">
+                <SectionCard
+                    title="Preferensi notifikasi push"
+                    description="Pilih kategori notifikasi yang dikirim sebagai Web Push (notifikasi saat aplikasi tertutup) ke perangkat Anda."
+                >
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                        {Object.entries(pushCategories).map(([key, label]) => (
+                            <label
+                                key={key}
+                                className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 text-sm font-medium text-slate-700 transition has-checked:border-emerald-500 has-checked:bg-emerald-50"
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(prefForm.data.preferences[key])}
+                                    onChange={(event) => prefForm.setData('preferences', { ...prefForm.data.preferences, [key]: event.target.checked })}
+                                    className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                                />
+                                {label}
+                            </label>
+                        ))}
+                    </div>
+                    {prefForm.errors.preferences ? <p className="mt-2 text-xs font-medium text-rose-600">{prefForm.errors.preferences}</p> : null}
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-slate-500">
+                            Notifikasi in-app dan email tetap tercatat meskipun push untuk kategori tersebut dimatikan.
+                        </p>
+                        <button type="submit" disabled={prefForm.processing} className="hk-btn hk-btn-secondary">
+                            <BellRing className="h-4 w-4" />
+                            {prefForm.processing ? 'Menyimpan...' : 'Simpan preferensi'}
+                        </button>
+                    </div>
+                </SectionCard>
             </form>
         </>
     );

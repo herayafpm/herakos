@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Check, Clock, Copy, Landmark, Printer, QrCode, Receipt, Send, ShieldCheck, Upload, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Clock, Copy, FileText, Landmark, Printer, QrCode, Receipt, Send, ShieldCheck, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Field, PageHeader, SectionCard, formatDate, formatDateTime, formatRupiah } from '../../../Components/ui';
 import type { PageProps } from '../../../types';
@@ -196,7 +196,19 @@ export default function PortalInvoiceShow({ invoice, qrisData, bankAccounts, can
                                                     <p className="mt-1 text-xs font-medium text-rose-600">Ditolak: {payment.rejection_reason}</p>
                                                 ) : null}
                                             </div>
-                                            <Badge color={payment.status_color}>{payment.status_label}</Badge>
+                                            <div className="flex shrink-0 flex-col items-end gap-2">
+                                                <Badge color={payment.status_color}>{payment.status_label}</Badge>
+                                                {payment.status === 'verified' ? (
+                                                    <a
+                                                        href={`/portal/pembayaran/${payment.id}/kuitansi`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="hk-btn hk-btn-secondary hk-btn-sm"
+                                                    >
+                                                        <FileText className="h-3.5 w-3.5" /> Kuitansi
+                                                    </a>
+                                                ) : null}
+                                            </div>
                                         </div>
                                     </li>
                                 ))}

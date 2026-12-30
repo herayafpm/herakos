@@ -10,6 +10,7 @@ class AppDatabaseNotification extends Notification
         public string $title,
         public string $body,
         public ?string $url = null,
+        public string $category = 'general',
     ) {}
 
     /**
@@ -29,6 +30,7 @@ class AppDatabaseNotification extends Notification
             'title' => $this->title,
             'body' => $this->body,
             'url' => $this->url,
+            'category' => $this->category,
         ];
     }
 }

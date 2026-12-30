@@ -40,6 +40,7 @@ class GenerateInvoices extends Command
                                 ],
                                 route('portal.invoices.show', $invoice),
                                 'Lihat tagihan',
+                                'invoice',
                             );
                         }
                     }

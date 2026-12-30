@@ -292,6 +292,9 @@ class BookingService
                 "Booking Anda untuk {$booking->unit?->name} di {$booking->property?->name} telah dibatalkan.",
                 $reason ? "Alasan: {$reason}" : '',
             ],
+            null,
+            null,
+            'booking',
         );
     }
 
@@ -394,6 +397,9 @@ class BookingService
                         "Kontrak berlaku {$booking->start_date->format('d/m/Y')} s.d. {$booking->end_date->format('d/m/Y')}.",
                         'Sisa tagihan pertama dapat dilihat di portal penghuni.',
                     ],
+                    null,
+                    null,
+                    'booking',
                 );
             }
 
@@ -426,6 +432,9 @@ class BookingService
                     'Batas waktu pembayaran DP telah terlewati sehingga slot dilepas.',
                     'Silakan buat booking baru jika masih membutuhkan unit ini.',
                 ],
+                null,
+                null,
+                'booking',
             );
         }
 

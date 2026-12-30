@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { CreditCard } from 'lucide-react';
+import { CreditCard, FileText } from 'lucide-react';
 import { Badge, EmptyState, PageHeader, SectionCard, formatDateTime, formatRupiah } from '../../Components/ui';
 
 interface PaymentRow {
@@ -8,6 +8,7 @@ interface PaymentRow {
     invoice_id: number | null;
     amount: number;
     method_label: string;
+    status: string;
     status_label: string;
     status_color: string;
     paid_at: string | null;
@@ -73,6 +74,16 @@ export default function PortalPayments({ payments }: { payments: PaymentRow[] })
                                             <td className="hk-td text-xs text-slate-600">{formatDateTime(payment.verified_at)}</td>
                                             <td className="hk-td">
                                                 <Badge color={payment.status_color}>{payment.status_label}</Badge>
+                                                {payment.status === 'verified' ? (
+                                                    <a
+                                                        href={`/portal/pembayaran/${payment.id}/kuitansi`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="hk-link mt-1 block text-xs"
+                                                    >
+                                                        Kuitansi
+                                                    </a>
+                                                ) : null}
                                             </td>
                                         </tr>
                                     ))}
@@ -108,6 +119,16 @@ export default function PortalPayments({ payments }: { payments: PaymentRow[] })
                                     {payment.notes ? <p className="mt-1 text-xs text-slate-500">Catatan: {payment.notes}</p> : null}
                                     {payment.rejection_reason ? (
                                         <p className="mt-1 text-xs font-medium text-rose-600">Ditolak: {payment.rejection_reason}</p>
+                                    ) : null}
+                                    {payment.status === 'verified' ? (
+                                        <a
+                                            href={`/portal/pembayaran/${payment.id}/kuitansi`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="hk-btn hk-btn-secondary hk-btn-sm mt-2"
+                                        >
+                                            <FileText className="h-3.5 w-3.5" /> Unduh Kuitansi
+                                        </a>
                                     ) : null}
                                 </li>
                             ))}

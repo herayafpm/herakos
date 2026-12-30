@@ -5,6 +5,7 @@ import {
     BellRing,
     Building2,
     CalendarCheck,
+    CalendarClock,
     Check,
     CheckCheck,
     Copy,
@@ -582,14 +583,13 @@ function AppShell({
     const [mobileOpen, setMobileOpen] = useState(false);
     const url = usePage().url;
     const user = auth.user!;
-    const activeLabel =
-        groups
-            .flatMap((group) => group.items.filter((item) => item.visible))
-            .filter((item) => {
-                const pathname = url.split('?')[0];
-                return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/');
-            })
-            .sort((a, b) => b.href.length - a.href.length)[0]?.label ?? 'Profil';
+    const pathname = url.split('?')[0];
+    const activeLabel = pathname.startsWith('/notifikasi')
+        ? 'Notifikasi'
+        : (groups
+              .flatMap((group) => group.items.filter((item) => item.visible))
+              .filter((item) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/')))
+              .sort((a, b) => b.href.length - a.href.length)[0]?.label ?? 'Profil');
 
     useEffect(() => {
         setMobileOpen(false);
@@ -745,6 +745,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                 { label: 'Dashboard', href: '/portal', icon: LayoutDashboard, visible: true, exact: true },
                 { label: 'Tagihan', href: '/portal/tagihan', icon: Receipt, visible: true },
                 { label: 'Pembayaran', href: '/portal/pembayaran', icon: CreditCard, visible: true },
+                { label: 'Perpanjangan', href: '/portal/perpanjangan', icon: CalendarClock, visible: true },
             ],
         },
     ];

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -22,7 +23,26 @@ class ProfileController extends Controller
                 'phone' => $user->phone,
                 'role_label' => $user->roleLabel(),
             ],
+            'pushPreferences' => $user->pushPreferences(),
+            'pushCategories' => User::PUSH_CATEGORIES,
         ]);
+    }
+
+    public function updateNotifications(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'preferences' => ['required', 'array'],
+            'preferences.*' => ['boolean'],
+        ]);
+
+        $submitted = array_map(fn ($value): bool => (bool) $value, $validated['preferences']);
+        $preferences = array_merge($user->pushPreferences(), array_intersect_key($submitted, User::PUSH_CATEGORIES));
+
+        $user->forceFill(['notification_preferences' => $preferences])->save();
+
+        return back()->with('success', 'Preferensi notifikasi push berhasil diperbarui.');
     }
 
     public function update(Request $request): RedirectResponse

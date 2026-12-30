@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Manager;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\Tenancy;
+use App\Models\TenancyRenewal;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Services\AccessService;
@@ -44,8 +45,33 @@ class TenancyController extends Controller
 
         $tenancies = $query->latest('start_date')->latest('id')->get();
 
+        $pendingRenewals = TenancyRenewal::query()
+            ->with(['tenancy.property', 'tenancy.unit', 'tenancy.tenant', 'requester'])
+            ->where('status', TenancyRenewal::STATUS_PENDING)
+            ->whereHas('tenancy', fn ($query) => $query->whereIn('property_id', $propertyIds))
+            ->latest()
+            ->get()
+            ->map(fn (TenancyRenewal $renewal): array => [
+                'id' => $renewal->id,
+                'tenancy_id' => $renewal->tenancy_id,
+                'property' => $renewal->tenancy?->property?->name,
+                'unit' => $renewal->tenancy?->unit?->name,
+                'tenant' => $renewal->tenancy?->tenant?->name,
+                'current_end_date' => $renewal->tenancy?->end_date?->toDateString(),
+                'duration_count' => $renewal->duration_count,
+                'cycle_label' => strtolower($renewal->tenancy?->cycleLabel() ?? 'bulan'),
+                'proposed_start_date' => $renewal->proposed_start_date->toDateString(),
+                'proposed_end_date' => $renewal->proposed_end_date->toDateString(),
+                'proposed_amount' => (float) $renewal->proposed_amount,
+                'note' => $renewal->note,
+                'created_label' => $renewal->created_at?->diffForHumans(),
+                'can_review' => $request->user()->hasPermissionOn($renewal->tenancy->property_id, Permissions::TENANCIES_MANAGE),
+            ])
+            ->all();
+
         return Inertia::render('Manage/Tenancies/Index', [
             'tenancies' => $tenancies->map(fn (Tenancy $tenancy): array => $this->row($tenancy, $request))->all(),
+            'renewals' => $pendingRenewals,
             'properties' => $this->properties($propertyIds),
             'filters' => [
                 'property_id' => $request->integer('property_id') ?: null,

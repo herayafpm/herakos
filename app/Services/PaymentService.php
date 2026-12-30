@@ -222,6 +222,7 @@ class PaymentService
                     ],
                     route('public.booking.show', $booking->guest_token),
                     'Lihat detail booking',
+                    'payment',
                 );
             }
         }
@@ -293,6 +294,7 @@ class PaymentService
                     ],
                     route('portal.invoices.show', $invoice),
                     'Buka tagihan',
+                    'payment',
                 );
             }
         }
@@ -311,6 +313,7 @@ class PaymentService
                     ],
                     route('public.booking.show', $booking->guest_token),
                     'Lihat detail booking',
+                    'payment',
                 );
             }
         }
@@ -338,6 +341,7 @@ class PaymentService
             ],
             route('portal.invoices.show', $invoice),
             'Lihat tagihan',
+            'payment',
         );
     }
 }
