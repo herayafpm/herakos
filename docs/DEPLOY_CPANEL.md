@@ -32,6 +32,7 @@ Di cPanel pastikan tersedia:
 1. **PHP 8.3 atau 8.4** (MultiPHP Manager). Ekstensi wajib: `pdo_mysql`, `mysqli`, `mbstring`, `openssl`, `gd` (dengan JPEG/PNG/WebP), `fileinfo`, `intl`, `zip`, `curl`, `exif`, `ctype`, `tokenizer`, `xml`, `dom`, `zlib`.
    - Ekspor **PDF** memakai Dompdf (membutuhkan `dom`, `gd`, `mbstring`); ekspor **Excel (.xlsx)** memakai `ZipArchive` (membutuhkan `zip`). Pastikan semuanya aktif di MultiPHP.
    - `pdo_sqlite`/`sqlite3` hanya diperlukan bila ingin mencoba SQLite di server (produksi memakai MySQL).
+   - **Web Push (VAPID)** memakai `minishlink/web-push` (butuh `curl`, `openssl`, `mbstring`; `bcmath`/`gmp` opsional untuk performa) dan koneksi **HTTPS keluar** dari server ke layanan push browser (FCM/Mozilla/Apple/WNS).
 2. **MySQL Database** (MySQL Databases): buat database + user, beri `ALL PRIVILEGES`.
 3. **Cron Jobs**.
 4. **Terminal / SSH** (disarankan) untuk Composer dan Artisan. Jika tidak tersedia, gunakan "Run PHP" via cron sekali jalan atau minta bantuan support hosting.
@@ -102,6 +103,12 @@ MAIL_PASSWORD=password_email
 MAIL_SCHEME=smtps
 MAIL_FROM_ADDRESS=no-reply@domainanda.com
 MAIL_FROM_NAME="${APP_NAME}"
+
+# Web Push / notifikasi PWA (buat sekali dengan: php artisan webpush:vapid --write)
+# Biarkan kosong bila belum ingin memakai Web Push; notifikasi browser tetap berjalan saat aplikasi terbuka.
+VAPID_SUBJECT=mailto:admin@domainanda.com
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
 ```
 
 Catatan:
@@ -130,6 +137,9 @@ php artisan migrate --force
 
 # 5) Symlink storage publik untuk foto properti
 php artisan storage:link
+
+# 5b) Kunci Web Push (VAPID) untuk notifikasi saat PWA tertutup — cukup sekali, jangan diulang saat update
+php artisan webpush:vapid --write
 
 # 6) Cache konfigurasi, route, dan view
 php artisan optimize:clear
@@ -226,6 +236,7 @@ Bukti pembayaran maksimal **5 MB** (jpg, jpeg, png, pdf), foto properti juga dib
 ## 10. Backup & Keamanan
 
 - **Backup rutin**: database MySQL (cPanel Backup / phpMyAdmin), folder `storage/app` (foto + bukti pembayaran privat), dan file `.env`.
+- **VAPID**: kunci privat Web Push (`VAPID_PRIVATE_KEY`) disimpan di `.env`; backup dan jangan menggantinya setelah pengguna berlangganan (langganan push lama menjadi tidak valid).
 - **`APP_KEY`**: dipakai untuk enkripsi payload QRIS statis. **Jangan mengganti `APP_KEY`** setelah ada QRIS tersimpan; jika terpaksa diganti, QRIS harus diinput ulang oleh owner.
 - **Ganti kredensial demo** bila pernah menjalankan seeder di server.
 - Pastikan `APP_DEBUG=false`, `APP_ENV=production`, HTTPS aktif, dan akses direktori `storage`/`bootstrap/cache` tidak terekspos dari web.
@@ -248,6 +259,7 @@ Centang semuanya sebelum mengumumkan situs ke pelanggan:
 - [ ] **Ekspor laporan** CSV/XLSX/PDF berhasil dari server (cek `storage/logs/laravel.log` bila gagal).
 - [ ] **HTTPS + redirect** aktif, `robots.txt` dan `sitemap.xml` mengarah ke domain produksi.
 - [ ] **PWA**: `public/sw.js`, `public/offline.html`, `public/site.webmanifest`, `public/icons/`, dan `public/images/pwa/` terunggah; buka situs via HTTPS → pasang aplikasi dari browser → aktifkan notifikasi browser → uji halaman offline. Saat memperbarui `offline.html`/ikon/manifest, naikkan `VERSION` di `public/sw.js`.
+- [ ] **Web Push (VAPID)**: `php artisan webpush:vapid --write` sudah dijalankan (cek `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` di `.env`), `config:cache` diulang, lalu uji di PWA/browser: aktifkan notifikasi → pastikan status **"Notifikasi browser & push aktif"** → tutup aplikasi → picu notifikasi (mis. kirim pesan dari form publik atau minta rekan mengirim bukti pembayaran) → notifikasi sistem harus tetap masuk. Pastikan server dapat melakukan koneksi HTTPS keluar ke layanan push browser (FCM/Mozilla/Apple/WNS).
 - [ ] **Backup** database MySQL + `storage/app` + `.env` terjadwal, dan tes restore sekali.
 
 ## 12. Troubleshooting Cepat
@@ -267,4 +279,6 @@ Centang semuanya sebelum mengumumkan situs ke pelanggan:
 | Email reset kata sandi tidak masuk | SMTP belum benar / masuk folder spam / `MAIL_MAILER=log` | Periksa konfigurasi SMTP di `.env` & log; di lokal tautan reset ada di `storage/logs/laravel.log` |
 | `dompdf/dompdf` tidak ditemukan setelah update | `vendor/` lama belum diperbarui | Jalankan `composer install --no-dev --optimize-autoloader` lalu `php artisan optimize:clear` |
 | PWA tidak bisa dipasang / service worker tidak terdaftar | Situs diakses via HTTP biasa, atau `public/sw.js` belum terunggah | Pastikan HTTPS aktif (AutoSSL), unggah `sw.js`, `offline.html`, `site.webmanifest`, `icons/`, `images/pwa/`, lalu hard refresh |
-| Notifikasi browser tidak muncul | Izin notifikasi belum diberikan, atau PWA/tab tidak sedang terbuka | Klik **Aktifkan notifikasi browser** di dropdown lonceng, izinkan di pengaturan situs browser. Notifikasi browser hanya berjalan saat aplikasi terbuka (polling 45 detik) |
+| Notifikasi browser tidak muncul | Izin notifikasi belum diberikan, PWA/tab tidak sedang terbuka, atau VAPID belum diisi | Klik **Aktifkan notifikasi** di dropdown lonceng dan izinkan di pengaturan situs browser. Tanpa VAPID, notifikasi hanya berjalan saat aplikasi terbuka (polling 45 detik) |
+| `webpush:vapid` gagal "Unable to create the key" (Windows lokal) | Ekstensi OpenSSL Windows tidak menemukan `openssl.cnf` | Setel environment variable `OPENSSL_CONF` ke `<folder PHP>\\extras\\ssl\\openssl.cnf`, lalu jalankan ulang command. Di server Linux umumnya langsung berhasil |
+| Notifikasi Web Push tidak terkirim | Server tidak bisa koneksi keluar ke layanan push, kunci VAPID berubah, atau langganan perangkat sudah kedaluwarsa | Cek `storage/logs/laravel.log` (pesan "Web Push gagal dikirim"); pastikan `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` tidak berubah setelah pengguna berlangganan, lalu minta pengguna mematikan & mengaktifkan ulang notifikasi push di perangkatnya. Langganan kedaluwarsa (404/410) otomatis dihapus |

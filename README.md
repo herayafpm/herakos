@@ -10,7 +10,7 @@
 [![Inertia.js](https://img.shields.io/badge/Inertia.js-v3-9553E9)](https://inertiajs.com)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![CI](https://github.com/herayafpm/herakos/actions/workflows/ci.yml/badge.svg)](https://github.com/herayafpm/herakos/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-98_passing_%2B_9_E2E-brightgreen)](#pengujian--kualitas-kode)
+[![Tests](https://img.shields.io/badge/tests-104_passing_%2B_9_E2E-brightgreen)](#pengujian--kualitas-kode)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **Herakos** membantu pengelola kos dan kontrakan mengelola beberapa properti dari satu tempat: memasarkan properti lewat website publik yang ramah SEO, menerima booking online dengan DP, menerima pembayaran lewat QRIS dinamis atau transfer bank, mengelola kontrak, tagihan, dan pengeluaran, sampai menyajikan laporan laba-rugi kas dan audit aktivitas staf.
@@ -102,7 +102,8 @@ Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`
 ### Notifikasi in-app, email & browser
 - **Pusat notifikasi in-app** — ikon lonceng dengan badge jumlah belum dibaca di header dashboard & portal, dropdown notifikasi terbaru, halaman `/notifikasi` (paginasi), tandai satu/semua dibaca, dan tautan langsung ke halaman terkait.
 - Notifikasi otomatis tersimpan untuk: **booking baru**, **bukti DP booking menunggu verifikasi**, **bukti pembayaran tagihan menunggu verifikasi**, **pesan/prospek baru**, serta hasil verifikasi/penolakan pembayaran, tagihan baru, kontrak berakhir, dan undangan (untuk pengguna terdaftar). Penerima notifikasi operasional mengikuti izin per properti (`bookings.view`, `bookings.verify`, `payments.verify`, `inquiries.manage`).
-- **Notifikasi browser (PWA)** — tombol **Aktifkan notifikasi browser** meminta izin Notification API; notifikasi baru (polling 45 detik) ditampilkan via service worker dan klik notifikasi membuka halaman terkait. Muncul saat aplikasi/PWA terbuka (belum web push VAPID saat aplikasi tertutup).
+- **Web Push (VAPID) + notifikasi browser** — tombol **Aktifkan notifikasi (termasuk saat app tertutup)** meminta izin Notification API lalu berlangganan `PushManager` (disimpan di tabel `push_subscriptions`). Server mengirim Web Push lewat `minishlink/web-push ^11` (VAPID ES256 + `aes128gcm`) ke FCM/Mozilla/Apple/WNS, sehingga notifikasi sistem **tetap masuk walau PWA/aplikasi tertutup**; klik notifikasi membuka halaman terkait. Langganan kedaluwarsa (HTTP 404/410) dihapus otomatis, dan tombol **Matikan push** menghentikan langganan perangkat.
+- **Fallback tanpa VAPID** — bila kunci VAPID belum diisi, notifikasi browser tetap bekerja via polling 45 detik selama aplikasi terbuka.
 - Email tetap dikirim untuk kejadian penting (mailer `log` di lokal, SMTP di produksi).
 
 ### Tampilan mobile & PWA
@@ -129,8 +130,8 @@ Penjelasan lengkap setiap modul ada di **[`docs/FITUR.md`](docs/FITUR.md)**, sed
 | QR & PDF | `endroid/qr-code ^6.1` (render SVG), `jsqr` (membaca QRIS dari gambar di browser), `dompdf/dompdf ^3.1` (ekspor PDF laporan) |
 | Auth & izin | Kustom — login/logout, undangan set password, reset kata sandi via email, middleware role, izin per properti |
 | Antrean & email | `QUEUE_CONNECTION=database`, Laravel Notification (mailer `log` di lokal) |
-| PWA & notifikasi | Web App Manifest, Service Worker (cache aset + halaman offline), Notification API, database notifications Laravel, polling 45 detik |
-| Pengujian & CI | PHPUnit 12 (98 test, 1.102 assertion), Playwright (9 skenario E2E termasuk mobile, PWA offline, notifikasi), TypeScript `tsc`, Laravel Pint, GitHub Actions |
+| PWA, notifikasi & push | Web App Manifest, Service Worker (`push`, `notificationclick`, cache aset + halaman offline), Notification API, database notifications Laravel, Web Push VAPID (`minishlink/web-push ^11`, `aes128gcm`), polling 45 detik sebagai fallback |
+| Pengujian & CI | PHPUnit 12 (104 test, 1.158 assertion), Playwright (9 skenario E2E termasuk mobile, PWA offline, notifikasi), TypeScript `tsc`, Laravel Pint, GitHub Actions |
 
 ## Kebutuhan Sistem
 
@@ -155,6 +156,7 @@ php artisan key:generate
 
 php artisan migrate:fresh --seed
 php artisan storage:link
+php artisan webpush:vapid --write   # opsional: kunci Web Push (VAPID) untuk notifikasi saat PWA tertutup
 
 npm install
 npm run build                   # PowerShell: npm.cmd run build
@@ -163,6 +165,8 @@ php artisan serve
 ```
 
 Buka <http://localhost:8000>. Untuk pengembangan frontend dengan hot reload, jalankan `npm run dev` dan `php artisan serve` di dua terminal. Saat mengubah kode PHP di produksi/lokal, format dengan `vendor/bin/pint` (`vendor\bin\pint --format agent` di PowerShell).
+
+> **Catatan kunci VAPID:** tanpa `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`, aplikasi tetap berjalan dan notifikasi browser memakai fallback polling saat aplikasi terbuka. Di Windows, bila `webpush:vapid` gagal dengan pesan "Unable to create the key", setel `OPENSSL_CONF` ke berkas `extras/ssl/openssl.cnf` di folder instalasi PHP Anda sebelum menjalankan command (mis. `$env:OPENSSL_CONF = "C:\php\extras\ssl\openssl.cnf"`). Jangan mengganti kunci VAPID setelah pengguna berlangganan karena semua langganan push lama menjadi tidak valid.
 
 > **Catatan `APP_URL`:** aset foto properti & tautan memakai `APP_URL` dari `.env`. Jika menjalankan di host/port berbeda (mis. `127.0.0.1:8000`), sesuaikan `APP_URL` agar gambar tidak gagal dimuat.
 
@@ -203,7 +207,7 @@ Semua command dapat dijalankan manual kapan saja (aman & idempoten). Pengiriman 
 ## Pengujian & Kualitas Kode
 
 ```bash
-php artisan test                      # 98 test, 1.102 assertion (SQLite in-memory)
+php artisan test                      # 104 test, 1.158 assertion (SQLite in-memory)
 npx tsc --noEmit                      # type-check TypeScript
 vendor/bin/pint --format agent        # format kode PHP (Laravel Pint)
 npm run build                         # build aset produksi ke public/build
@@ -214,7 +218,7 @@ php artisan storage:link
 npm run test:e2e                      # Windows PowerShell dengan Chrome lokal: $env:PLAYWRIGHT_CHANNEL='chrome'
 ```
 
-**Cakupan test:** `QrisPayloadService` (CRC16, tag dinamis, validasi payload), `BookingService` (hold, anti-overbooking, DP, verifikasi/tolak, konversi, kedaluwarsa), `BillingService`, `PaymentService`, kontrol akses & izin staf, `ReportService` & `ReportExportTest` (DP dihitung sekali, aging piutang, ekspor CSV/XLSX/PDF, otorisasi ekspor), `PasswordResetTest` (tautan reset, kedaluwarsa, sekali pakai), `InvoiceReminderTest` (tautan WhatsApp), `NotificationCenterTest` (notifikasi in-app, izin penerima, tanda baca, isolasi antar pengguna), `PublicSiteTest` (termasuk validasi manifest PWA, service worker, halaman offline, dan dimensi screenshot PWA), halaman publik & booking, panel manager, autentikasi & portal penghuni.
+**Cakupan test:** `QrisPayloadService` (CRC16, tag dinamis, validasi payload), `BookingService` (hold, anti-overbooking, DP, verifikasi/tolak, konversi, kedaluwarsa), `BillingService`, `PaymentService`, kontrol akses & izin staf, `ReportService` & `ReportExportTest` (DP dihitung sekali, aging piutang, ekspor CSV/XLSX/PDF, otorisasi ekspor), `PasswordResetTest` (tautan reset, kedaluwarsa, sekali pakai), `InvoiceReminderTest` (tautan WhatsApp), `NotificationCenterTest` (notifikasi in-app, izin penerima, tanda baca, isolasi antar pengguna), `WebPushTest` (command VAPID, langganan push per perangkat & perpindahan akun, shared props kunci publik, pengiriman payload via PSR-18 client palsu, penghapusan langganan kedaluwarsa 410, fallback tanpa VAPID), `PublicSiteTest` (termasuk validasi manifest PWA, service worker + handler push, halaman offline, dan dimensi screenshot PWA), halaman publik & booking, panel manager, autentikasi & portal penghuni.
 
 **E2E (Playwright):** 9 skenario di `tests/e2e/herakos.spec.ts` dan `tests/e2e/mobile-pwa-notifications.spec.ts` — website publik, halaman booking DP + QRIS dinamis, alur owner, pembatasan staf operasional, portal penghuni, reset kata sandi, **mobile tanpa overflow** (publik, owner, portal), **PWA (manifest, service worker, fallback offline)**, dan **notifikasi in-app dari pesan publik**. Playwright otomatis menjalankan `php artisan serve` di `http://127.0.0.1:8000` (atau memakai server yang sudah berjalan; bisa diarahkan lewat `E2E_BASE_URL`). Di CI, Chromium dipasang otomatis.
 
@@ -238,13 +242,14 @@ app/
   Http/Controllers/Manager/  Dashboard, Property, Unit, Tenant, Tenancy, Booking,
                              Invoice, Payment, Expense, Report, Staff, Setting, Qris
   Http/Controllers/Tenant/   Portal, Invoice
-  Http/Controllers/          NotificationController (in-app notifications)
+  Http/Controllers/          NotificationController (in-app), PushSubscriptionController (Web Push)
+  Console/Commands/          GenerateVapidKeys (webpush:vapid)
   Models/                    User, Property, Unit, Tenant, Tenancy, Booking, Invoice,
-                             Payment, PropertyQris, PropertyUser, Invitation, ...
+                             Payment, PropertyQris, PropertyUser, Invitation, PushSubscription, ...
   Notifications/             AppMailNotification, AppDatabaseNotification
   Services/                  QrisPayloadService, QrCodeRenderer, BookingService,
                              BillingService, PaymentService, ReportService,
-                             ReportExportService, AccessService, InvitationService
+                             ReportExportService, WebPushService, AccessService, InvitationService
   Support/                   Permissions, WhatsApp, helpers (wa_link, notify_email, notify_staff, notify_database)
 database/
   migrations/                13 migrasi domain + tabel bawaan Laravel
@@ -259,7 +264,7 @@ resources/
   css/app.css                Tailwind CSS 4 + komponen `hk-*`
 routes/                      web.php, auth.php, manager.php, tenant.php, console.php
 tests/
-  Unit/, Feature/            PHPUnit (98 test)
+  Unit/, Feature/            PHPUnit (104 test)
   e2e/*.spec.ts              Playwright E2E (9 skenario: alur utama, mobile, PWA, notifikasi)
 playwright.config.ts         Konfigurasi Playwright (webServer `php artisan serve`)
 .github/                     Workflow CI + template Issue/PR
@@ -297,7 +302,7 @@ Panduan lengkap untuk **shared hosting cPanel** (PHP 8.3+, MySQL, Cron, tanpa No
 1. Build aset di lokal: `npm run build` → folder `public/build` (sudah tersedia di repo).
 2. Unggah proyek tanpa `node_modules`, lalu arahkan document root domain/subdomain ke folder `public/`.
 3. Isi `.env` produksi (`APP_ENV=production`, `APP_DEBUG=false`, kredensial MySQL, SMTP, `APP_URL`), jalankan `composer install --no-dev --optimize-autoloader`.
-4. `php artisan key:generate --force`, `php artisan migrate --force`, `php artisan storage:link`, lalu `php artisan config:cache route:cache view:cache`.
+4. `php artisan key:generate --force`, `php artisan migrate --force`, `php artisan storage:link`, `php artisan webpush:vapid --write` (kunci Web Push, sekali saja), lalu `php artisan config:cache route:cache view:cache`.
 5. Tambahkan satu Cron tiap menit: `php artisan schedule:run`.
 6. Buat akun owner pertama (jangan jalankan `DatabaseSeeder` di produksi).
 
@@ -316,6 +321,7 @@ Baca [`CONTRIBUTING.md`](CONTRIBUTING.md) untuk detail alur kontribusi dan stand
 ## Keamanan
 
 - Payload QRIS statis disimpan **terenkripsi** menggunakan `APP_KEY`. Jangan pernah mengganti `APP_KEY` setelah ada QRIS tersimpan tanpa rencana input ulang.
+- Kunci privat VAPID (`VAPID_PRIVATE_KEY`) hanya disimpan di `.env` server dan tidak pernah dikirim ke frontend; backup `.env` dan jangan menggantinya tanpa alasan (langganan push lama menjadi tidak valid).
 - Bukti pembayaran & kuitansi pengeluaran disimpan di disk privat (`storage/app/private`) dan hanya diakses lewat route terautentikasi dengan cek izin.
 - Jangan menaruh `.env`, `storage/logs`, atau backup database di dalam `public_html`.
 - Aktifkan HTTPS, `APP_DEBUG=false`, dan `APP_ENV=production` di produksi. Login dibatasi 10 percobaan/menit; form publik juga memiliki rate limit.

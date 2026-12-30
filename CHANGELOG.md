@@ -4,14 +4,17 @@ Semua perubahan penting pada Herakos dicatat di berkas ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek ini menggunakan [Semantic Versioning](https://semver.org/lang/id/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-30
+
+Rilis yang menambahkan notifikasi in-app & Web Push, PWA lengkap, dan perbaikan tampilan mobile.
 
 ### Ditambahkan
 
 - **Notifikasi in-app**: lonceng dengan badge belum dibaca di header dashboard & portal, dropdown notifikasi terbaru, halaman `/notifikasi` (paginasi), tandai satu/semua dibaca, tautan langsung ke data terkait, polling `/notifikasi/terbaru` tiap 45 detik. Notifikasi otomatis untuk booking baru, bukti DP/pembayaran menunggu verifikasi, pesan/prospek baru (sesuai izin per properti), serta hasil verifikasi/penolakan, tagihan baru, kontrak berakhir, undangan, dan reset kata sandi.
-- **Notifikasi browser (PWA)**: tombol **Aktifkan notifikasi browser** (Notification API), tampil via service worker (`showNotification`) dengan `notificationclick` untuk membuka halaman terkait.
-- **PWA lengkap**: service worker `/sw.js` (precache halaman offline + cache aset statis, stale-while-revalidate foto `/storage/`, network-first navigasi dengan fallback `/offline.html`, tidak meng-cache halaman terautentikasi/Inertia), halaman `/offline.html`, manifest diperkaya (`id`, `display_override`, shortcut, screenshot wide 1280×720 & narrow 720×1280), tombol **Pasang aplikasi** (`beforeinstallprompt`) di website publik dan dashboard/portal.
-- **Pengujian**: `NotificationCenterTest` (4 test), validasi PWA di `PublicSiteTest`, dan 3 skenario E2E baru (`tests/e2e/mobile-pwa-notifications.spec.ts`: mobile tanpa overflow di publik/owner/portal, PWA service worker + offline, notifikasi dari pesan publik). Total 98 test PHPUnit (1.102 assertion) & 9 E2E Playwright.
+- **Notifikasi browser & Web Push (VAPID)**: tombol **Aktifkan notifikasi (termasuk saat app tertutup)** meminta izin Notification API lalu berlangganan `PushManager` (`POST /notifikasi/push/langganan`, tabel `push_subscriptions`, `DELETE` + tombol **Matikan push**). Server mengirim Web Push via `minishlink/web-push ^11` (VAPID ES256, `aes128gcm`) sehingga notifikasi sistem tetap masuk walau PWA tertutup; service worker menangani event `push` + `notificationclick`; langganan kedaluwarsa (HTTP 404/410) dihapus otomatis. Tanpa VAPID, notifikasi browser memakai fallback polling 45 detik saat aplikasi terbuka.
+- **Perintah `php artisan webpush:vapid {--write} {--force}`**: membuat pasangan kunci VAPID dan (opsional) menuliskannya ke `.env`; `.env.example` memuat placeholder `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`.
+- **PWA lengkap**: service worker `/sw.js` versi `v1.1.0` (precache halaman offline + cache aset statis, stale-while-revalidate foto `/storage/`, network-first navigasi dengan fallback `/offline.html`, tidak meng-cache halaman terautentikasi/Inertia, handler `push` & `notificationclick`), halaman `/offline.html`, manifest diperkaya (`id`, `display_override`, shortcut, screenshot wide 1280×720 & narrow 720×1280), tombol **Pasang aplikasi** (`beforeinstallprompt`) di website publik dan dashboard/portal.
+- **Pengujian**: `NotificationCenterTest` (4 test), `WebPushTest` (6 test: command VAPID, langganan per perangkat & perpindahan akun, shared props kunci publik, pengiriman payload via PSR-18 client palsu, pembersihan langganan 410, fallback tanpa VAPID), validasi PWA di `PublicSiteTest`, dan 5 skenario E2E baru (`tests/e2e/mobile-pwa-notifications.spec.ts`: mobile tanpa overflow di publik/owner/portal, PWA service worker + offline, notifikasi dari pesan publik). Total **104 test PHPUnit (1.158 assertion)** & **9 E2E Playwright**.
 - Screenshot baru: notifikasi, halaman notifikasi, mobile dashboard/tagihan/portal, halaman offline (total 29 berkas di `docs/screenshots/`).
 
 ### Diperbaiki

@@ -271,15 +271,17 @@ Setiap `notify_email()` untuk alamat email yang terdaftar sebagai pengguna juga 
 | Pembayaran/booking diverifikasi atau ditolak, tagihan baru, kontrak berakhir, undangan, reset kata sandi | Pengguna terkait (penghuni/staf/owner) | Sesuai aksi |
 
 - **Lonceng notifikasi** di header dashboard & portal menampilkan badge jumlah belum dibaca; dropdown memuat maksimal 8 notifikasi terbaru, tombol **Tandai semua dibaca**, tautan **Lihat semua notifikasi** (`/notifikasi`, paginasi 20 per halaman), serta tombol **Aktifkan notifikasi browser**.
-- Shared prop Inertia `notifications` (`unread_count` + `items` 8 terbaru) dikirim untuk pengguna terautentikasi. Endpoint: `GET /notifikasi/terbaru` (JSON polling), `POST /notifikasi/{id}/baca`, `POST /notifikasi/baca-semua`. Pengguna hanya dapat membaca/menandai notifikasinya sendiri (ID milik pengguna lain → 404).
+- Shared prop Inertia `notifications` (`unread_count`, `items` 8 terbaru, `push: { public_key, enabled }`) dikirim untuk pengguna terautentikasi. Endpoint: `GET /notifikasi/terbaru` (JSON polling), `POST /notifikasi/{id}/baca`, `POST /notifikasi/baca-semua`, `POST /notifikasi/push/langganan` (simpan/perpindahan langganan Web Push perangkat), `DELETE /notifikasi/push/langganan` (hapus langganan milik pengguna). Pengguna hanya dapat membaca/menandai/menghapus datanya sendiri (ID milik pengguna lain → 404).
 - Klik item menandai notifikasi dibaca lalu mengarahkan ke `url` terkait; URL absolut dari `route()` dinormalkan menjadi path relatif (`app_relative_url()`).
 
 > Tangkapan layar: [`07-dashboard.jpg`](screenshots/07-dashboard.jpg) (dashboard), [`22-notifikasi.jpg`](screenshots/22-notifikasi.jpg) (dropdown notifikasi), [`23-halaman-notifikasi.jpg`](screenshots/23-halaman-notifikasi.jpg) (halaman notifikasi).
 
-### 15.3 Notifikasi browser (PWA)
+### 15.3 Notifikasi browser & Web Push (VAPID)
 
-- Setelah pengguna menekan **Aktifkan notifikasi browser** dan memberi izin (`Notification.permission === 'granted'`), halaman melakukan polling `/notifikasi/terbaru` setiap **45 detik**. Notifikasi baru ditampilkan sebagai notifikasi sistem melalui service worker (`registration.showNotification`) dengan ikon aplikasi; klik notifikasi akan memfokuskan tab Herakos atau membuka URL terkait (`notificationclick` di `sw.js`).
-- Notifikasi browser muncul **selama aplikasi/PWA terbuka** (belum memakai Web Push/VAPID untuk aplikasi tertutup) dan hanya untuk tab yang sedang login. Di HTTPS/localhost fitur ini aktif; di HTTP biasa browser tidak mengizinkan service worker/Notification API.
+- **Mengaktifkan**: pengguna membuka lonceng → **Aktifkan notifikasi (termasuk saat app tertutup)** → memberi izin `Notification`. Bila VAPID dikonfigurasi (`webpush.vapid.public_key` + `private_key`, dibuat via `php artisan webpush:vapid --write`), browser berlangganan `PushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` dan langganan (`endpoint`, `keys.p256dh`, `keys.auth`, `content_encoding`) dikirim ke `POST /notifikasi/push/langganan` lalu disimpan di tabel `push_subscriptions` (unik per hash endpoint; bila browser yang sama login akun lain, langganan dipindahkan ke akun tersebut). Tombol **Matikan push** mengirim `DELETE` + `unsubscribe()`.
+- **Pengiriman Web Push**: setiap `notify_database()` memanggil `WebPushService::sendToUser()` (library `minishlink/web-push ^11`, VAPID ES256 + enkripsi `aes128gcm`). Payload JSON `{title, body, url, icon, badge}` dikirim ke endpoint push browser (FCM/Mozilla/Apple/WNS) dengan TTL default 3600 detik; **berjalan walau PWA/aplikasi sedang tertutup**. Service worker menerima event `push` dan menampilkan notifikasi sistem; klik notifikasi (event `notificationclick`) memfokuskan tab Herakos atau membuka URL terkait. Langganan yang kedaluwarsa (HTTP 404/410) dihapus otomatis; kegagalan lain dicatat ke log tanpa menggagalkan aksi pengguna. Timeout HTTP default 8 detik (`WEBPUSH_TIMEOUT`).
+- **Fallback tanpa VAPID**: bila kunci VAPID belum diisi, tombol berubah menjadi **Aktifkan notifikasi browser**; halaman melakukan polling `/notifikasi/terbaru` setiap **45 detik** dan menampilkan notifikasi sistem via `registration.showNotification` **selama aplikasi/PWA terbuka**. Bila push sudah aktif, polling tidak lagi menampilkan notifikasi ganda (notifikasi sistem ditangani service worker dari Web Push).
+- Semua fitur ini membutuhkan **HTTPS** (atau `localhost`/`127.0.0.1` saat pengembangan) dan browser yang mendukung Service Worker + Push API (Chrome/Edge/Firefox/Android; di iOS 16.4+ hanya untuk PWA yang sudah ditambahkan ke Layar Utama).
 
 ### 15.4 Scheduler
 
@@ -310,15 +312,17 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
   - foto properti `/storage/*`: stale-while-revalidate;
   - navigasi halaman: network-first; saat offline menampilkan **`/offline.html`** (halaman "Anda sedang offline" dengan tombol coba lagi);
   - **tidak pernah** meng-cache halaman terautentikasi (`/manage`, `/portal`, `/notifikasi`, dll.) maupun respons `X-Inertia`/non-GET;
-  - `notificationclick`: fokus ke tab aplikasi atau buka URL notifikasi.
+  - `push`: menerima payload Web Push (`title`, `body`, `url`, `icon`, `badge`) dan menampilkan notifikasi sistem walau aplikasi tertutup;
+  - `notificationclick`: fokus ke tab aplikasi atau buka URL notifikasi (`data.url`).
 - **Tombol "Pasang aplikasi"** muncul otomatis saat browser mengirim `beforeinstallprompt` (Alpine `pwaInstall` di website publik; hook `useInstallPrompt()` di header dashboard/portal). Di iOS/iPadOS, instalasi dilakukan manual lewat Safari → **Bagikan → Tambah ke Layar Utama**.
-- Service worker & notifikasi browser membutuhkan **HTTPS** (atau `localhost`/`127.0.0.1` saat pengembangan). Saat memperbarui `offline.html`/ikon/manifest, naikkan konstanta `VERSION` di `public/sw.js` agar cache lama dibersihkan.
+- Service worker, notifikasi browser & Web Push membutuhkan **HTTPS** (atau `localhost`/`127.0.0.1` saat pengembangan). Saat memperbarui `offline.html`/ikon/manifest, naikkan konstanta `VERSION` di `public/sw.js` agar cache lama dibersihkan.
 
 > Tangkapan layar: [`22-notifikasi.jpg`](screenshots/22-notifikasi.jpg), [`23-halaman-notifikasi.jpg`](screenshots/23-halaman-notifikasi.jpg), [`27-offline.jpg`](screenshots/27-offline.jpg).
 
 ## 17. Keamanan
 
 - **Notifikasi** hanya dapat dibaca/ditandai oleh pemiliknya (query selalu dibatasi `notifiable_id = user yang login`); service worker tidak menyimpan HTML terautentikasi sehingga tidak ada kebocoran data antar pengguna pada perangkat bersama.
+- **Web Push**: kunci privat VAPID hanya disimpan di `.env` server (tidak pernah dikirim ke frontend; hanya public key yang dibagikan). Endpoint & kunci langganan push bersifat rahasia perangkat (disembunyikan dari serialisasi model), langganan terikat pada `user_id` dan hanya dapat dihapus pemiliknya; pengiriman push dibungkus try/catch sehingga kegagalan layanan pihak ketiga tidak memengaruhi keamanan/transaksi.
 - **Enkripsi payload QRIS** menggunakan `APP_KEY`; payload tidak pernah diekspos ke non-owner.
 - **File privat**: bukti pembayaran & kuitansi pengeluaran di `storage/app/private`, diakses lewat route dengan pengecekan izin properti.
 - **Rate limit**: login 10/menit, aktivasi undangan 10/menit, kirim tautan reset & reset kata sandi 6/menit, form publik (pertanyaan 10/menit, booking 12/menit, bayar 10/menit, batal tanpa limit khusus).
@@ -335,7 +339,8 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - Hanya Rupiah & bahasa Indonesia; tanpa multi-currency/multi-bahasa.
 - Laporan berbasis kas (bukan akrual); ekspor PDF membutuhkan ekstensi PHP `dom`/`gd`/`mbstring` (sudah termasuk kebutuhan aplikasi).
 - Email (termasuk tautan reset kata sandi & pengingat) membutuhkan mailer yang berfungsi; di lokal dengan `MAIL_MAILER=log` email tidak terkirim nyata.
-- Notifikasi browser memakai polling 45 detik selama aplikasi/PWA terbuka; **Web Push (VAPID)** untuk notifikasi saat aplikasi tertutup belum disertakan.
+- Web Push membutuhkan kunci VAPID (`php artisan webpush:vapid --write`) dan koneksi keluar server ke layanan push browser (FCM/Mozilla/Apple/WNS); tanpa VAPID, notifikasi browser hanya muncul saat aplikasi terbuka (polling 45 detik). Mengganti kunci VAPID membuat seluruh langganan push lama tidak valid.
+- Dukungan push di iOS hanya untuk PWA yang sudah dipasang ke Layar Utama (iOS 16.4+); di sebagian browser/privat mode, langganan push bisa ditolak.
 - PWA membutuhkan HTTPS (service worker tidak aktif di HTTP biasa) dan tidak menyediakan mode edit offline — data pengelolaan tetap membutuhkan koneksi.
 - Tanggal sewa dihitung per siklus penuh tanpa prorata.
 - Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
@@ -344,7 +349,7 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 **Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, dan code splitting halaman Inertia.
 
 **Ide pengembangan lanjutan:**
-- Web Push (VAPID) untuk notifikasi saat PWA tertutup, dan preferensi notifikasi per pengguna.
+- Preferensi notifikasi per pengguna (kategori mana yang dikirim push) dan penjadwalan jam tenang.
 - Grafik tren pendapatan/piutang yang lebih interaktif dan ekspor multi-periode.
 - Pengiriman WhatsApp otomatis melalui penyedia resmi (opsional) dengan tetap mempertahankan verifikasi manual.
 - Audit aksesibilitas (WCAG) dan uji beban.

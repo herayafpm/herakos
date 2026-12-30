@@ -62,8 +62,11 @@ Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, 
 4. **Notifikasi apa saja yang muncul?**
    - Owner/staf: booking baru masuk, bukti DP booking menunggu verifikasi, bukti pembayaran tagihan menunggu verifikasi (sesuai izin), dan pesan/prospek baru dari website.
    - Penghuni/tamu terdaftar: pembayaran diverifikasi/ditolak, tagihan baru, pengingat tagihan, booking terkonfirmasi menjadi kontrak, kontrak berakhir.
-5. **Aktifkan notifikasi browser** (opsional, perlu HTTPS/localhost): buka lonceng → klik **Aktifkan notifikasi browser** → pilih **Izinkan** pada dialog browser. Saat ada notifikasi baru (dicek tiap ±45 detik selama aplikasi terbuka), browser menampilkan notifikasi sistem; klik notifikasi tersebut untuk membuka halaman terkait. Jika sudah aktif, dropdown menampilkan "Notifikasi browser aktif".
-6. Notifikasi in-app tetap tersimpan meskipun Anda tidak mengaktifkan notifikasi browser. Notifikasi hanya terlihat oleh akun yang bersangkutan.
+5. **Aktifkan notifikasi browser / Web Push** (opsional, perlu HTTPS/localhost): buka lonceng → klik **Aktifkan notifikasi (termasuk saat app tertutup)** → pilih **Izinkan** pada dialog browser.
+   - Jika server sudah dikonfigurasi VAPID, perangkat berlangganan **Web Push** sehingga notifikasi sistem tetap masuk **walau aplikasi/PWA sedang tertutup**; status berubah menjadi **"Notifikasi browser & push aktif"** dengan tombol **Matikan push** untuk berhenti berlangganan di perangkat ini.
+   - Jika VAPID belum dikonfigurasi, tombol menjadi **Aktifkan notifikasi browser**; notifikasi sistem hanya muncul selama aplikasi terbuka (dicek tiap ±45 detik).
+   - Klik notifikasi untuk membuka halaman terkait. Di iPhone/iPad, Web Push hanya berfungsi bila Herakos sudah dipasang ke Layar Utama (iOS 16.4+).
+6. Notifikasi in-app tetap tersimpan meskipun Anda tidak mengaktifkan notifikasi browser/push. Notifikasi hanya terlihat oleh akun yang bersangkutan.
 
 ### 2.3 Memasang aplikasi Herakos (PWA) & mode offline
 
@@ -419,6 +422,8 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | Tagihan tidak bertambah otomatis | Pastikan Cron `php artisan schedule:run` berjalan tiap menit di server, atau klik **Generate tagihan** manual. |
 | Notifikasi tidak muncul padahal ada booking/pembayaran baru | Notifikasi in-app hanya dikirim ke pengguna dengan izin terkait pada properti (owner selalu mendapat). Cek badge lonceng; bila perlu refresh halaman atau buka `/notifikasi`. |
 | Tombol "Pasang aplikasi" tidak terlihat | Tombol hanya muncul saat browser mengirim `beforeinstallprompt` (Chrome/Edge, HTTPS/localhost) dan aplikasi belum terpasang. Di iOS gunakan Safari → Bagikan → Tambah ke Layar Utama. |
-| Notifikasi browser tidak muncul | Pastikan **Aktifkan notifikasi browser** sudah diklik dan izin situs di browser = Allow, situs diakses via HTTPS/localhost, dan aplikasi sedang terbuka di tab/PWA. Notifikasi browser memakai polling ±45 detik. |
+| Notifikasi browser tidak muncul | Pastikan tombol **Aktifkan notifikasi** di dropdown lonceng sudah diklik dan izin situs di browser = Allow, situs diakses via HTTPS/localhost. Bila status masih "Notifikasi browser aktif (saat app terbuka)", server belum mengisi kunci VAPID sehingga notifikasi hanya muncul saat aplikasi terbuka (polling ±45 detik). |
+| Tombol hanya bertuliskan "Aktifkan notifikasi browser", bukan "termasuk saat app tertutup" | Kunci Web Push (VAPID) belum dikonfigurasi di server. Owner/admin menjalankan `php artisan webpush:vapid --write` lalu `php artisan config:clear` (lihat `docs/DEPLOY_CPANEL.md`). |
+| Notifikasi push tidak masuk saat aplikasi/PWA tertutup | Pastikan status di dropdown lonceng adalah **"Notifikasi browser & push aktif"**, izin notifikasi browser/PWA di sistem operasi tidak diblokir, situs diakses via HTTPS, dan perangkat terhubung internet. Di iPhone/iPad, pasang PWA ke Layar Utama terlebih dahulu. Bila tetap gagal, admin memeriksa `storage/logs/laravel.log` (kegagalan layanan push dicatat) dan pastikan server bisa mengakses HTTPS ke layanan push browser. |
 | Muncul halaman "Anda sedang offline" padahal internet normal | Muat ulang halaman; pastikan `public/sw.js` dan `public/offline.html` terunggah di server. Jika baru memperbarui halaman offline/ikon, naikkan `VERSION` di `public/sw.js`. |
 | Tampilan mobile terasa melebar / tabel terpotong | Tabel lebar dapat digeser horizontal di dalam kartunya. Jika seluruh halaman melebar, lakukan hard refresh (Ctrl+F5) agar aset CSS terbaru termuat, lalu laporkan bila masih terjadi. |
