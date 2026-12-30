@@ -278,6 +278,27 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
   - email dikirim lewat `notify_email()`; di lokal dengan `MAIL_MAILER=log` tautan tercatat di `storage/logs/laravel.log`, di produksi gunakan SMTP.
 - **Profil** (`/profil`): ubah nama, email, nomor telepon, dan kata sandi (memasukkan kata sandi saat ini).
 
+### 14.1 Verifikasi dua langkah (2FA owner)
+- Khusus akun owner (`role = manager`); staf & penghuni tidak melihat kartu 2FA dan endpoint 2FA mengembalikan 403.
+- **Aktivasi**: Profil → **Aktifkan verifikasi dua langkah** → server membuat rahasia TOTP acak (Base32, 160-bit) + 8 kode pemulihan, menampilkan **kode QR** (`otpauth://totp/...`) dan kunci manual. Owner memindai dengan aplikasi autentikator lalu memasukkan kode 6 digit untuk konfirmasi (`POST /profil/dua-faktor/konfirmasi`). Setelah aktif, kode pemulihan ditampilkan **sekali** di layar (flash).
+- **Login**: setelah email + kata sandi benar, owner diarahkan ke `/masuk/dua-faktor` (belum login) dan harus memasukkan kode TOTP 6 digit **atau** kode pemulihan sekali pakai. Rate limit 6 percobaan/menit. TOTP memakai HMAC-SHA1, periode 30 detik, toleransi ±1 langkah, dan `two_factor_last_step` mencegah kode yang sama dipakai ulang (anti-replay). Kode pemulihan yang dipakai langsung dihapus dari daftar.
+- **Kelola**: buat ulang 8 kode pemulihan (kata sandi saat ini) dan nonaktifkan 2FA (kata sandi + kode TOTP/pemulihan). Rahasia dan kode pemulihan disimpan terenkripsi (`encrypted` / `encrypted:array` dengan `APP_KEY`), disembunyikan dari serialisasi model, dan tidak pernah dikirim ke frontend selain kode QR saat setup.
+- Kolom `users`: `two_factor_secret`, `two_factor_recovery_codes`, `two_factor_confirmed_at`, `two_factor_last_step` (migrasi `2026_12_30_000020`). Service: `App\Services\TwoFactorService`; halaman: `Auth/TwoFactorChallenge` + kartu 2FA di `Profile`.
+
+### 14.2 Impor data awal (khusus owner)
+- Halaman `/manage/impor` (menu **Impor Data**, hanya owner) mendukung tiga jenis data: **Unit**, **Penghuni**, dan **Kontrak**, dengan unduhan **Template CSV** & **Template XLSX** (`/manage/impor/template/{type}/{format}`).
+- **Berkas**: CSV/TXT (pemisah `;`, `,`, atau tab; BOM UTF-8 didukung) atau XLSX (sheet pertama; `sharedStrings`, `inlineStr`, sel numerik). Maksimal 5 MB dan 2.000 baris data per unggahan; rate limit 10/menit.
+- **Pemetaan header**: baris pertama berisi nama kolom (tidak peka huruf besar/kecil; spasi/tanda hubung menjadi garis bawah). Alias umum diterima (mis. `nama`/`name`, `harga`/`price`, `tanggal_mulai`/`start_date`). Kolom wajib yang hilang → pesan error di field `file`.
+- **Validasi per baris** (baris gagal dilewati, baris lain tetap diproses):
+  - **Unit**: properti (nama/slug) harus ada; `nama_unit` unik per properti; `harga` > 0; `tipe_sewa` `per_kamar`/`unit_utuh`; `siklus` `bulanan`/`tahunan`; `status` `active`/`maintenance`/`inactive`; kapasitas 1–20.
+  - **Penghuni**: properti harus ada; nama wajib; email valid & unik bila diisi; kolom kontak/NIK/alamat divalidasi panjangnya.
+  - **Kontrak**: properti, unit (nama unit di properti), tanggal mulai, harga sewa > 0 wajib; tanggal akhir opsional (wajib untuk `ended`) dan tidak sebelum tanggal mulai; tanggal jatuh tempo 1–28; penghuni dicari berdasarkan email lalu nama di properti yang sama, atau dibuat baru bila belum ada; **kontrak aktif yang bentrok** dengan kontrak aktif lain pada unit yang sama dilewati. Kontrak aktif otomatis membuat **tagihan pertama** (due date = tanggal mulai); status `ended` mengisi `ended_at` tanpa membuat tagihan.
+- **Format angka & tanggal**: angka menerima `1.500.000`, `1500000`, `1500000.00`, atau `Rp 1.500.000`; tanggal menerima `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, `YYYY/MM/DD`, `DD.MM.YYYY`, atau serial tanggal Excel.
+- **Hasil impor**: ringkasan total/berhasil/dilewati + daftar maksimal 100 baris gagal (nomor baris & pesan). Audit log `data.imported` mencatat jenis, total, berhasil, dan dilewati. Impor **tidak** mengirim email/notifikasi atau undangan portal.
+- Service: `SpreadsheetReader` (pembaca CSV/XLSX) dan `ImportService` (validasi & penyimpanan); controller: `Manager\ImportController`.
+
+> Tangkapan layar: [`39-profil-2fa.jpg`](screenshots/39-profil-2fa.jpg), [`40-impor-data.jpg`](screenshots/40-impor-data.jpg), [`41-impor-hasil.jpg`](screenshots/41-impor-hasil.jpg), [`42-login-2fa.jpg`](screenshots/42-login-2fa.jpg).
+
 ## 15. Notifikasi, Browser & Scheduler
 
 ### 15.1 Notifikasi email
@@ -388,9 +409,9 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
 - Kompatibilitas QRIS dinamis bergantung pada penerbit/dompet — wajib diuji scan nyata sebelum dipakai produksi.
 
-**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, Dependabot & CodeQL, manajemen deposit & refund check-out, denda keterlambatan otomatis, tiket maintenance dari portal, serta broadcast pengumuman per properti.
+**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, Dependabot & CodeQL, manajemen deposit & refund check-out, denda keterlambatan otomatis, tiket maintenance dari portal, broadcast pengumuman per properti, impor data awal CSV/XLSX, serta verifikasi dua langkah (2FA) owner.
 
-**Belum tercakup (kandidat pengembangan berikutnya):** impor data awal (CSV/Excel), rekonsiliasi mutasi rekening/QRIS otomatis, cicilan pembayaran, 2FA/sesi perangkat, multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
+**Belum tercakup (kandidat pengembangan berikutnya):** rekonsiliasi mutasi rekening/QRIS otomatis, cicilan pembayaran, manajemen sesi/perangkat login, multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
 
 **Ide pengembangan lanjutan:**
 - Preferensi notifikasi per pengguna (kategori mana yang dikirim push) dan penjadwalan jam tenang.

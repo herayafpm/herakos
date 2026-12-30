@@ -4,6 +4,23 @@ Semua perubahan penting pada Herakos dicatat di berkas ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek ini menggunakan [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.4.0] - 2026-12-30
+
+Rilis yang menambahkan impor data awal dari CSV/XLSX (Unit, Penghuni, Kontrak) dan verifikasi dua langkah (2FA) untuk akun owner.
+
+### Ditambahkan
+
+- **Impor data awal (khusus owner)**: halaman `/manage/impor` (menu **Impor Data**) untuk mengunggah **CSV/TXT atau XLSX** berisi **Unit**, **Penghuni**, atau **Kontrak**; unduhan **Template CSV** & **Template XLSX** per jenis data (`/manage/impor/template/{type}/{format}`). `SpreadsheetReader` membaca CSV (pemisah `;`, `,`, tab; BOM UTF-8) dan XLSX (sheet pertama; `sharedStrings`, `inlineStr`, sel numerik; serial tanggal Excel). `ImportService` memvalidasi tiap baris, melewati baris bermasalah dengan pesan per nomor baris, mendeteksi duplikat & bentrok kontrak aktif, membuat penghuni baru bila perlu, dan membuat tagihan pertama untuk kontrak aktif. Hasil impor ditampilkan (total/berhasil/dilewati + rincian maks. 100 baris gagal), audit log `data.imported`. Test `ImportTest` (7 test).
+- **Verifikasi dua langkah (2FA) owner**: migrasi `2026_12_30_000020_add_two_factor_columns_to_users_table` (`two_factor_secret`, `two_factor_recovery_codes`, `two_factor_confirmed_at`, `two_factor_last_step`; rahasia & kode pemulihan terenkripsi). `TwoFactorService` (TOTP RFC 6238 HMAC-SHA1, 30 detik, 6 digit, toleransi ±1 langkah, anti-replay) + `QrCodeRenderer`. Aktivasi di **Profil** (QR + kunci manual + konfirmasi kode), 8 kode pemulihan sekali pakai (tampil sekali, dapat dibuat ulang dengan kata sandi), nonaktifkan dengan kata sandi + kode. Login owner dengan 2FA aktif diarahkan ke halaman tantangan `/masuk/dua-faktor` (`Auth/TwoFactorChallenge`; rate limit 6/menit) yang menerima kode TOTP atau kode pemulihan. Test `TwoFactorTest` (6 test).
+- **Screenshot baru** (total 44 berkas): `39-profil-2fa`, `40-impor-data`, `41-impor-hasil`, `42-login-2fa`.
+- **E2E** memeriksa halaman `/manage/impor` dan kartu 2FA di Profil.
+
+### Diubah
+
+- Total test menjadi **164 test PHPUnit (1.832 assertion)**; E2E Playwright tetap 9 skenario.
+- `ReportExportService` mendapat metode publik `xlsxRows()` yang dipakai ulang untuk template impor XLSX.
+- README, `docs/FITUR.md`, `docs/PANDUAN_PENGGUNAAN.md`, dan `docs/DEPLOY_CPANEL.md` diperbarui untuk impor data, 2FA owner, dan migrasi baru.
+
 ## [1.3.0] - 2026-12-30
 
 Rilis yang melengkapi siklus check-out & perawatan properti: penyelesaian deposit, denda keterlambatan otomatis, laporan kerusakan dari portal, dan pengumuman per properti.

@@ -206,7 +206,7 @@ php artisan fees:apply
 php artisan reminders:send
 ```
 
-Catatan: `reminders:send` membutuhkan tabel `invoices.reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at` (sudah ada di migrasi `add_reminder_columns_to_invoices_table`). `fees:apply` membutuhkan kolom denda pada `properties`/`invoices` dan tabel `maintenance_tickets`, `announcements`, serta kolom penyelesaian deposit pada `tenancies` (migrasi `2026_12_30_000016`–`000019`; jalankan `php artisan migrate --force` saat upgrade). Pengiriman email memakai `notify_email()` yang menelan error dan mencatatnya ke log sehingga kegagalan SMTP tidak menggagalkan scheduler.
+Catatan: `reminders:send` membutuhkan tabel `invoices.reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at` (sudah ada di migrasi `add_reminder_columns_to_invoices_table`). `fees:apply` membutuhkan kolom denda pada `properties`/`invoices` dan tabel `maintenance_tickets`, `announcements`, serta kolom penyelesaian deposit pada `tenancies` (migrasi `2026_12_30_000016`–`000019`). Fitur 2FA owner membutuhkan kolom `two_factor_*` pada `users` (migrasi `2026_12_30_000020`). Jalankan `php artisan migrate --force` saat upgrade. Impor data awal tidak memerlukan ekstensi tambahan (pembaca XLSX memakai `ZipArchive` yang juga dipakai ekspor laporan); pastikan `upload_max_filesize`/`post_max_size` cukup (lihat Bagian 8). Pengiriman email memakai `notify_email()` yang menelan error dan mencatatnya ke log sehingga kegagalan SMTP tidak menggagalkan scheduler.
 
 ## 8. Batas Upload & PHP
 

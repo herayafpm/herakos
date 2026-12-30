@@ -86,6 +86,17 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
 | --- | --- |
 | <img src="screenshots/24-mobile-dashboard.jpg" alt="Dashboard Herakos di ponsel" width="260"> | <img src="screenshots/27-offline.jpg" alt="Halaman offline Herakos" width="260"> |
 
+### 2.4 Verifikasi dua langkah (2FA) untuk owner
+
+1. Masuk sebagai owner → buka **Profil** → gulir ke kartu **Verifikasi dua langkah (2FA)** → klik **Aktifkan verifikasi dua langkah**.
+2. Pindai **kode QR** dengan aplikasi autentikator (Google Authenticator, Authy, Microsoft Authenticator, 1Password, dsb.). Bila tidak bisa memindai, salin **kunci manual** yang tampil.
+3. Masukkan **kode 6 digit** dari aplikasi autentikator → klik **Verifikasi & aktifkan 2FA**.
+4. **Simpan 8 kode pemulihan** yang tampil (hanya ditampilkan sekali). Setiap kode dapat dipakai satu kali bila Anda kehilangan akses ke aplikasi autentikator.
+5. Saat masuk berikutnya, setelah email & kata sandi benar Anda dibawa ke halaman **Verifikasi dua langkah** dan diminta kode 6 digit atau kode pemulihan (format `XXXXX-XXXXX`).
+6. Di kartu 2FA bagian Profil Anda dapat **membuat ulang kode pemulihan** (perlu kata sandi saat ini) atau **menonaktifkan 2FA** (perlu kata sandi + kode autentikator/pemulihan).
+
+> Kehilangan ponsel dan kode pemulihan? Minta bantuan pemilik server untuk mereset kolom 2FA pengguna di database, atau siapkan lebih dari satu kode pemulihan di tempat aman. Verifikasi dua langkah saat ini hanya tersedia untuk akun owner (`role = manager`).
+
 ---
 
 ## 3. Panduan Owner
@@ -273,6 +284,19 @@ Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata
 1. Pilih properti, tulis **Judul** dan **Isi pengumuman**, lalu klik **Kirim pengumuman**.
 2. Semua penghuni dengan kontrak aktif di properti tersebut langsung melihat pengumuman di portal dan menerima notifikasi (email, in-app, Web Push sesuai preferensi).
 3. Riwayat pengumuman tampil di kanan; klik ikon tempat sampah untuk menghapusnya dari portal.
+
+### 3.17 Mengimpor data awal (Unit, Penghuni, Kontrak)
+
+![Halaman impor data awal](screenshots/40-impor-data.jpg)
+
+1. Buka menu **Impor Data** (`/manage/impor`, khusus owner). Pilih kartu jenis data: **Unit**, **Penghuni**, atau **Kontrak**.
+2. Unduh **Template CSV** atau **Template XLSX**, lalu isi satu baris per data tanpa mengubah baris header. Keterangan tiap kolom dan contohnya tampil di tabel **Format kolom** di kanan.
+3. Unggah berkas (CSV/XLSX, maks. 5 MB, maks. 2.000 baris) → klik **Impor Unit/Penghuni/Kontrak**.
+4. Ringkasan hasil menampilkan jumlah baris, berhasil diimpor, dan dilewati; tabel **Rincian baris yang dilewati** menunjukkan nomor baris dan penyebabnya. Perbaiki baris tersebut lalu unggah ulang hanya baris yang gagal.
+5. Urutan yang disarankan: pastikan **Properti** sudah ada → impor **Unit** → impor **Penghuni** → impor **Kontrak**.
+6. Kontrak aktif yang berhasil diimpor otomatis membuat tagihan pertama; kontrak yang bentrok dengan kontrak aktif lain pada unit yang sama akan dilewati. Impor tidak mengirim email/notifikasi; kirim undangan portal penghuni secara terpisah dari menu **Penghuni**.
+
+> Tips: gunakan nama atau slug properti yang sama persis dengan data di Herakos; angka boleh ditulis `1.500.000` atau `1500000`; tanggal `YYYY-MM-DD` atau `DD/MM/YYYY`.
 
 ---
 
@@ -507,3 +531,7 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | Tombol "Selesaikan deposit" tidak tampil | Kontrak harus sudah berakhir, memiliki deposit > 0, belum diselesaikan, dan Anda memiliki izin `tenancies.manage` pada properti tersebut. |
 | Laporan kerusakan / pengumuman tidak terlihat oleh staf | Pastikan staf memiliki izin `maintenance.manage` (laporan kerusakan) atau `tenants.manage` (pengumuman) pada properti terkait. |
 | Penghuni tidak menerima pengumuman | Pengumuman hanya dikirim ke penghuni dengan kontrak **aktif** di properti yang dipilih; periksa email penghuni dan status kontrak. |
+| Kode 2FA ditolak padahal benar | Pastikan jam di ponsel akurat (sinkron otomatis) dan kode belum pernah dipakai pada 30 detik yang sama. Bila ponsel hilang, gunakan kode pemulihan; bila kode pemulihan habis, minta pemilik server mereset 2FA di database. |
+| Impor gagal seluruhnya / kolom wajib tidak ditemukan | Pastikan baris pertama berisi nama kolom persis seperti template (mis. `properti`, `nama_unit`, `harga` untuk Unit) dan properti yang dirujuk sudah ada. Unduh ulang template bila ragu. |
+| Sebagian baris impor dilewati | Lihat tabel **Rincian baris yang dilewati**; penyebab umum: properti/unit tidak ditemukan, nama unit/email duplikat, harga 0/kosong, tanggal tidak valid, atau kontrak bentrok dengan kontrak aktif lain pada unit yang sama. |
+| Impor kontrak tidak membuat tagihan | Tagihan pertama hanya dibuat untuk kontrak berstatus `active`; kontrak `ended` hanya dicatat riwayatnya. |
