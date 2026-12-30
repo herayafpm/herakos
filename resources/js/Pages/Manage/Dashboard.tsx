@@ -126,14 +126,14 @@ export default function Dashboard({
             ) : null}
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                <SectionCard title="Pembayaran terbaru" description="Aktivitas pembayaran terakhir di properti Anda." bodyClassName="p-0">
+                <SectionCard title="Pembayaran terbaru" description="Aktivitas pembayaran terakhir di properti Anda." bodyClassName="p-0" className="min-w-0">
                     {recentPayments.length === 0 ? (
                         <EmptyState title="Belum ada pembayaran" description="Pembayaran penghuni dan DP booking akan muncul di sini." />
                     ) : (
                         <ul className="divide-y divide-slate-100">
                             {recentPayments.map((payment) => (
                                 <li key={payment.id} className="flex items-start justify-between gap-3 px-5 py-3.5">
-                                    <div className="min-w-0">
+                                    <div className="min-w-0 flex-1">
                                         <p className="truncate text-sm font-semibold text-slate-900">
                                             {payment.payer ?? '-'} <span className="font-normal text-slate-400">· {payment.unit ?? '-'}</span>
                                         </p>
@@ -160,14 +160,14 @@ export default function Dashboard({
                     ) : null}
                 </SectionCard>
 
-                <SectionCard title="Booking terbaru" description="Booking online yang masuk dari website publik." bodyClassName="p-0">
+                <SectionCard title="Booking terbaru" description="Booking online yang masuk dari website publik." bodyClassName="p-0" className="min-w-0">
                     {recentBookings.length === 0 ? (
                         <EmptyState title="Belum ada booking" description="Booking dari pengunjung website akan tampil di sini." />
                     ) : (
                         <ul className="divide-y divide-slate-100">
                             {recentBookings.map((booking) => (
                                 <li key={booking.id} className="flex items-start justify-between gap-3 px-5 py-3.5">
-                                    <div className="min-w-0">
+                                    <div className="min-w-0 flex-1">
                                         <p className="truncate text-sm font-semibold text-slate-900">
                                             <span className="font-mono">{booking.booking_code}</span> · {booking.guest_name}
                                         </p>

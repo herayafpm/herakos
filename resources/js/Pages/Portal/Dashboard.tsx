@@ -107,7 +107,7 @@ export default function PortalDashboard({ tenant, tenancy, summary, invoices, pa
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-12">
-                <div className="space-y-6 lg:col-span-5">
+                <div className="min-w-0 space-y-6 lg:col-span-5">
                     <SectionCard title="Kontrak sewa" description="Informasi unit yang Anda tempati.">
                         {tenancy ? (
                             <div className="space-y-5">
@@ -135,7 +135,7 @@ export default function PortalDashboard({ tenant, tenancy, summary, invoices, pa
                                     <div className="flex justify-between gap-3">
                                         <dt className="text-slate-500">Biaya sewa</dt>
                                         <dd className="font-semibold text-slate-900">
-                                            {formatRupiah(tenancy.rent_amount)} <span className="text-xs font-normal text-slate-500">/ {tenancy.billing_cycle_label}</span>
+                                            {formatRupiah(tenancy.rent_amount)} <span className="text-xs font-normal whitespace-nowrap text-slate-500">/ {tenancy.billing_cycle_label}</span>
                                         </dd>
                                     </div>
                                     <div className="flex justify-between gap-3">
@@ -187,7 +187,7 @@ export default function PortalDashboard({ tenant, tenancy, summary, invoices, pa
                     </SectionCard>
                 </div>
 
-                <div className="lg:col-span-7">
+                <div className="min-w-0 lg:col-span-7">
                     <SectionCard
                         title="Tagihan terbaru"
                         description="Tagihan sewa yang perlu Anda perhatikan."

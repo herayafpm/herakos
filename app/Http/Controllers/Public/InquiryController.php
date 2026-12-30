@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Inquiry;
 use App\Models\Property;
 use App\Services\AccessService;
+use App\Support\Permissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class InquiryController extends Controller
 {
@@ -50,6 +52,19 @@ class InquiryController extends Controller
             $property?->id,
             $inquiry,
         );
+
+        if ($property) {
+            notify_staff(
+                $property->id,
+                Permissions::INQUIRIES_MANAGE,
+                "Pesan baru dari {$inquiry->name}",
+                [
+                    "{$inquiry->name} ({$inquiry->phone}) mengirim pertanyaan untuk {$property->name}.",
+                    $inquiry->message ? Str::limit($inquiry->message, 140) : 'Calon penyewa tertarik dengan properti ini.',
+                ],
+                '/manage/prospek',
+            );
+        }
 
         return back()->with('success', 'Terima kasih! Pesan Anda sudah terkirim. Pengelola akan menghubungi Anda melalui WhatsApp atau telepon.');
     }

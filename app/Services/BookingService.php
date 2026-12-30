@@ -9,6 +9,7 @@ use App\Models\Tenancy;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
+use App\Support\Permissions;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
@@ -97,6 +98,17 @@ class BookingService
                 $property->id,
                 $booking,
                 ['booking_code' => $booking->booking_code, 'unit_id' => $lockedUnit->id, 'start_date' => $start->toDateString(), 'end_date' => $end->toDateString()],
+            );
+
+            notify_staff(
+                $property->id,
+                Permissions::BOOKINGS_VIEW,
+                "Booking baru: {$booking->booking_code}",
+                [
+                    "{$booking->guest_name} memesan {$lockedUnit->name} ({$start->format('d/m/Y')} – {$end->format('d/m/Y')}).",
+                    'DP '.rupiah($booking->dp_amount).' menunggu pembayaran sebelum '.($booking->expires_at?->translatedFormat('d M Y H:i') ?? '-').'.',
+                ],
+                '/manage/booking',
             );
 
             return $booking->load(['property', 'unit']);
@@ -195,6 +207,17 @@ class BookingService
                 $booking->property_id,
                 $booking,
                 ['payment_id' => $payment->id, 'amount' => (float) $booking->dp_amount],
+            );
+
+            notify_staff(
+                $booking->property_id,
+                Permissions::BOOKINGS_VERIFY,
+                'Bukti DP booking menunggu verifikasi',
+                [
+                    "{$booking->guest_name} mengirim bukti pembayaran DP {$booking->booking_code} sebesar ".rupiah($booking->dp_amount).' via '.$payment->methodLabel().'.',
+                    'Periksa bukti lalu verifikasi atau tolak di menu Booking.',
+                ],
+                '/manage/booking',
             );
 
             return $payment;

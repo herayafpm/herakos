@@ -4,8 +4,10 @@ namespace App\Http\Middleware;
 
 use App\Models\Property;
 use App\Models\Setting;
+use App\Models\User;
 use App\Support\Permissions;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -92,6 +94,7 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'access' => $access,
+            'notifications' => fn (): array => $this->notificationPayload($user),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
@@ -102,6 +105,36 @@ class HandleInertiaRequests extends Middleware
                 'tagline' => Setting::get('site_tagline', 'Kos & kontrakan nyaman, pengelolaan rapi.'),
                 'whatsapp' => Setting::get('owner_whatsapp'),
             ],
+        ];
+    }
+
+    /**
+     * @return array{unread_count: int, items: list<array<string, mixed>>}
+     */
+    private function notificationPayload(?User $user): array
+    {
+        if (! $user) {
+            return ['unread_count' => 0, 'items' => []];
+        }
+
+        $items = $user->notifications()
+            ->latest()
+            ->limit(8)
+            ->get()
+            ->map(fn (DatabaseNotification $notification): array => [
+                'id' => $notification->id,
+                'title' => (string) ($notification->data['title'] ?? 'Notifikasi'),
+                'body' => (string) ($notification->data['body'] ?? ''),
+                'url' => $notification->data['url'] ?? null,
+                'read_at' => $notification->read_at?->toIso8601String(),
+                'created_at' => $notification->created_at?->toIso8601String(),
+                'created_label' => $notification->created_at?->diffForHumans(),
+            ])
+            ->all();
+
+        return [
+            'unread_count' => $user->unreadNotifications()->count(),
+            'items' => $items,
         ];
     }
 }

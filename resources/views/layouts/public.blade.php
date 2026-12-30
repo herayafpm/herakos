@@ -50,6 +50,18 @@
             </nav>
 
             <div class="hidden items-center gap-2 md:flex">
+                <button
+                    type="button"
+                    x-data="pwaInstall"
+                    x-show="deferred && !installed"
+                    x-cloak
+                    @click="install()"
+                    class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                    title="Pasang Herakos sebagai aplikasi"
+                >
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
+                    Pasang aplikasi
+                </button>
                 @auth
                     <a href="{{ auth()->user()->isTenant() ? route('portal.dashboard') : route('manage.dashboard') }}" class="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700">
                         {{ auth()->user()->isTenant() ? 'Portal Penghuni' : 'Dashboard' }}
@@ -71,6 +83,17 @@
                 @if ($navWa ?? false)
                     <a href="{{ $navWa }}" target="_blank" rel="noopener" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hubungi Kami (WhatsApp)</a>
                 @endif
+                <button
+                    type="button"
+                    x-data="pwaInstall"
+                    x-show="deferred && !installed"
+                    x-cloak
+                    @click="install()"
+                    class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center text-sm font-semibold text-emerald-700"
+                >
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
+                    Pasang aplikasi
+                </button>
                 @auth
                     <a href="{{ auth()->user()->isTenant() ? route('portal.dashboard') : route('manage.dashboard') }}" class="mt-2 block rounded-xl bg-emerald-600 px-3 py-2 text-center text-sm font-semibold text-white">Buka {{ auth()->user()->isTenant() ? 'Portal' : 'Dashboard' }}</a>
                 @else

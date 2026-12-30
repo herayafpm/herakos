@@ -104,5 +104,38 @@ Alpine.data('mobileNav', () => ({
     open: false,
 }));
 
+// PWA: tombol "Pasang aplikasi" (muncul saat browser mengirim beforeinstallprompt).
+Alpine.data('pwaInstall', () => ({
+    deferred: null,
+    installed: false,
+    init() {
+        this.installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        window.addEventListener('beforeinstallprompt', (event) => {
+            event.preventDefault();
+            this.deferred = event;
+        });
+        window.addEventListener('appinstalled', () => {
+            this.installed = true;
+            this.deferred = null;
+        });
+    },
+    async install() {
+        if (!this.deferred) {
+            return;
+        }
+
+        this.deferred.prompt();
+        await this.deferred.userChoice.catch(() => null);
+        this.deferred = null;
+    },
+}));
+
+// Service worker hanya didaftarkan pada build produksi.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+}
+
 window.Alpine = Alpine;
 Alpine.start();

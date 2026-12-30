@@ -1,6 +1,9 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { authLayout, manageLayout, portalLayout, roleLayout } from './Layouts';
+import { registerServiceWorker } from './lib/pwa';
+
+registerServiceWorker();
 
 // Dimuat lazy per halaman agar bundle awal lebih kecil (code splitting oleh Vite).
 const pages = import.meta.glob('./Pages/**/*.tsx');

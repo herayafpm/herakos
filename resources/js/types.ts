@@ -34,11 +34,27 @@ export interface Site {
     whatsapp: string | null;
 }
 
+export interface NotificationItem {
+    id: string;
+    title: string;
+    body: string;
+    url: string | null;
+    read_at: string | null;
+    created_at: string | null;
+    created_label: string | null;
+}
+
+export interface NotificationsShared {
+    unread_count: number;
+    items: NotificationItem[];
+}
+
 export interface PageProps {
     [key: string]: any;
     auth: { user: AuthUser | null };
     access: Access;
     flash: Flash;
+    notifications: NotificationsShared;
     site: Site;
     errors?: Record<string, string>;
 }

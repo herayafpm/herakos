@@ -376,7 +376,7 @@ export default function ReportsIndex({ report, properties, filters, generatedAt 
                     ) : null}
 
                     <div className="grid gap-6 xl:grid-cols-2">
-                        <SectionCard title="Rincian pemasukan (kas)" bodyClassName="p-0">
+                        <SectionCard title="Rincian pemasukan (kas)" bodyClassName="p-0" className="min-w-0">
                             {finance.income_records.length === 0 ? (
                                 <p className="px-5 py-8 text-center text-sm text-slate-500">Belum ada pemasukan terverifikasi pada periode ini.</p>
                             ) : (
@@ -412,7 +412,7 @@ export default function ReportsIndex({ report, properties, filters, generatedAt 
                             )}
                         </SectionCard>
 
-                        <SectionCard title="Rincian pengeluaran" bodyClassName="p-0">
+                        <SectionCard title="Rincian pengeluaran" bodyClassName="p-0" className="min-w-0">
                             {finance.expense_records.length === 0 ? (
                                 <p className="px-5 py-8 text-center text-sm text-slate-500">Belum ada pengeluaran pada periode ini.</p>
                             ) : (

@@ -68,7 +68,8 @@ class PublicSiteTest extends TestCase
             ->assertSee('Herakos')
             ->assertSee('images/logo/herakos-mark.svg', false)
             ->assertSee('images/logo/herakos-og.png', false)
-            ->assertSee('favicon.svg', false);
+            ->assertSee('favicon.svg', false)
+            ->assertSee('href="/site.webmanifest"', false);
 
         $this->get('/properti/kos-melati-jaya')
             ->assertOk()
@@ -87,9 +88,56 @@ class PublicSiteTest extends TestCase
             'icons/icon-192.png',
             'icons/icon-512.png',
             'site.webmanifest',
+            'sw.js',
+            'offline.html',
+            'images/pwa/screenshot-wide.png',
+            'images/pwa/screenshot-mobile.png',
         ] as $asset) {
             $this->assertFileExists(public_path($asset));
         }
+    }
+
+    public function test_pwa_manifest_service_worker_and_offline_page_are_complete(): void
+    {
+        $manifest = json_decode((string) file_get_contents(public_path('site.webmanifest')), true);
+
+        $this->assertIsArray($manifest);
+        $this->assertSame('Herakos', $manifest['short_name']);
+        $this->assertSame('/', $manifest['start_url']);
+        $this->assertSame('/', $manifest['scope']);
+        $this->assertSame('standalone', $manifest['display']);
+        $this->assertSame('#059669', $manifest['theme_color']);
+        $this->assertNotEmpty($manifest['shortcuts']);
+        $this->assertNotEmpty($manifest['screenshots']);
+
+        $iconSizes = collect($manifest['icons'])->pluck('sizes')->all();
+        $this->assertContains('192x192', $iconSizes);
+        $this->assertContains('512x512', $iconSizes);
+
+        foreach ($manifest['icons'] as $icon) {
+            $this->assertFileExists(public_path(ltrim($icon['src'], '/')));
+        }
+
+        $expectedScreenshots = ['wide' => [1280, 720], 'narrow' => [720, 1280]];
+
+        foreach ($manifest['screenshots'] as $screenshot) {
+            $path = public_path(ltrim($screenshot['src'], '/'));
+            $this->assertFileExists($path);
+            [$width, $height] = getimagesize($path) ?: [0, 0];
+            $this->assertSame($expectedScreenshots[$screenshot['form_factor']], [$width, $height]);
+            $this->assertSame($width.'x'.$height, $screenshot['sizes']);
+        }
+
+        $sw = (string) file_get_contents(public_path('sw.js'));
+        $this->assertStringContainsString("const OFFLINE_URL = '/offline.html'", $sw);
+        $this->assertStringContainsString('notificationclick', $sw);
+        $this->assertStringContainsString("request.mode === 'navigate'", $sw);
+        $this->assertStringContainsString('caches.match(OFFLINE_URL)', $sw);
+        $this->assertStringContainsString("request.headers.get('X-Inertia') === 'true'", $sw);
+
+        $offline = (string) file_get_contents(public_path('offline.html'));
+        $this->assertStringContainsString('Anda sedang offline', $offline);
+        $this->assertStringContainsString('/images/logo/herakos-mark.svg', $offline);
     }
 
     public function test_property_detail_page_renders_units_facilities_and_bank_accounts(): void

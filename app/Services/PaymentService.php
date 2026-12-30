@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\Permissions;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +60,20 @@ class PaymentService
                 $payment,
                 ['invoice_id' => $invoice->id, 'amount' => $remaining, 'method' => $method],
                 $actor,
+            );
+
+            $invoice->loadMissing(['tenancy.tenant', 'property']);
+            $tenantName = $invoice->tenancy?->tenant?->name ?? 'Penghuni';
+
+            notify_staff(
+                $invoice->property_id,
+                Permissions::PAYMENTS_VERIFY,
+                'Bukti pembayaran menunggu verifikasi',
+                [
+                    "{$tenantName} mengirim bukti pembayaran tagihan {$invoice->invoice_number} sebesar ".rupiah($remaining).' via '.$payment->methodLabel().'.',
+                    'Periksa bukti dan verifikasi di menu Pembayaran.',
+                ],
+                '/manage/pembayaran',
             );
 
             return $payment;
