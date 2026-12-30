@@ -34,6 +34,7 @@ Rilis publik pertama **Herakos** — aplikasi manajemen kos & kontrakan multi-pr
 - **Preview QRIS owner**: input nominal memakai `min=1, step=1000` sehingga nilai default 1.000.000 ditolak validasi HTML; diubah menjadi `step=1` agar semua nominal bulat valid.
 - **Tipe TypeScript** (`tsc --noEmit`) dibersihkan (`vite/client`, tipe `Props` kontrak, `PaymentRow` portal).
 - **Code splitting**: halaman Inertia dimuat lazy sehingga bundle utama turun dari ±704 kB menjadi ±382 kB.
+- **Kompatibilitas CI Linux**: `config/inertia.php` diarahkan ke `resources/js/Pages` agar `assertInertia()->component(...)` menemukan komponen halaman pada filesystem case-sensitive.
 
 ### Keamanan
 
