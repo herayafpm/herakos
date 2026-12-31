@@ -39,6 +39,15 @@ Dirender server dengan Blade + Tailwind CSS + Alpine.js sehingga ramah mesin pen
 
 > Tangkapan layar: [`01-beranda.jpg`](screenshots/01-beranda.jpg), [`02-cari-properti.jpg`](screenshots/02-cari-properti.jpg), [`03-detail-properti.jpg`](screenshots/03-detail-properti.jpg), [`03b-detail-unit.jpg`](screenshots/03b-detail-unit.jpg), [`05-masuk.jpg`](screenshots/05-masuk.jpg), [`05b-lupa-sandi.jpg`](screenshots/05b-lupa-sandi.jpg), [`06-beranda-mobile.jpg`](screenshots/06-beranda-mobile.jpg).
 
+## 2A. Artikel SEO & Halaman Harga
+
+- **Artikel** (`/artikel`, `/artikel/{slug}`): daftar artikel terbit (paginasi 9, filter kategori, pencarian judul/ringkasan/isi), halaman detail dengan isi Markdown dirender aman (`Str::markdown`, HTML distrip), cover, kategori, tanggal terbit, penulis, estimasi waktu baca, jumlah tampilan (bertambah saat detail dibuka), artikel terkait, dan CTA ke pendaftaran.
+- **SEO**: judul & meta description khusus per artikel (`meta_title`, `meta_description`, fallback ke judul/ringkasan), canonical, Open Graph `article` + `article:published_time`/`article:section`, Twitter Card, JSON-LD **BlogPosting** dan **BreadcrumbList**, breadcrumb visual, serta entri artikel terbit di `sitemap.xml` bersama `/artikel`, `/harga`, dan halaman legal. Draf/terjadwal (`is_published=false` atau `published_at > sekarang`) → 404 dan tidak masuk sitemap.
+- **Pengelolaan artikel** (khusus admin platform, `/platform/artikel`): buat/edit/hapus artikel dengan judul, slug otomatis (bisa diubah), kategori, ringkasan, isi Markdown, meta title/description, sampul (JPG/PNG/WEBP maks. 4 MB, disimpan di `storage/app/public/articles`), centang terbit, dan tanggal/jam terbit. Menghapus/mengganti sampul akan menghapus berkas lama.
+- **Harga & pendaftaran**: `/harga` menampilkan paket Starter/Pro/Bisnis, FAQ, dan JSON-LD Product/Offer; `/daftar` membuat organisasi + owner baru (lihat Bagian 17A).
+
+> Tangkapan layar: [`48-artikel.jpg`](screenshots/48-artikel.jpg), [`49-artikel-detail.jpg`](screenshots/49-artikel-detail.jpg), [`50-harga.jpg`](screenshots/50-harga.jpg), [`53-platform-artikel.jpg`](screenshots/53-platform-artikel.jpg).
+
 ## 3. Booking Online dengan DP
 
 Booking dapat dilakukan **tanpa akun**. Alur lengkapnya:
@@ -282,7 +291,7 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
 | `reports.finance` | Lihat laporan keuangan & laba-rugi | ✅ | — | ✅ |
 
 - Izin setiap staf dapat **disesuaikan per properti** (toggle granular) saat mengundang atau mengedit penugasan.
-- **Khusus owner** (`role = manager`): mengelola staf & penugasan, membuat/menghapus properti, mengatur rekening bank, mengatur QRIS, melihat audit staf, dan mengubah pengaturan situs. Staf yang membuka URL khusus owner akan diarahkan kembali ke dashboard (permintaan JSON → 403).
+- **Khusus owner** (`role = manager`): mengelola staf & penugasan, membuat/menghapus properti, mengatur rekening bank, mengatur QRIS, melihat audit staf, dan mengelola langganan organisasi. Identitas situs platform diatur admin platform (`/platform/pengaturan`). Staf yang membuka URL khusus owner akan diarahkan kembali ke dashboard (permintaan JSON → 403).
 - Catatan perilaku: staf **Operasional** dapat melihat daftar & bukti pembayaran propertinya secara read-only (karena memiliki `bookings.view`), tetapi tombol/aksi verifikasi ditolak backend. Staf **Keuangan** tidak melihat menu Unit (tidak memiliki `units.manage`).
 - Audit log mencatat aksi penting (pembayaran diverifikasi/ditolak, booking, tagihan, pengeluaran, staf, QRIS, pengaturan, dsb.) dengan pengguna, properti, dan waktu.
 
@@ -290,7 +299,7 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
 
 ## 12. Pengaturan Situs & Rekening
 
-- **Identitas situs** (khusus owner): nama situs/brand, tagline, deskripsi, nomor WhatsApp utama, alamat, catatan footer. Perubahan langsung berlaku di website publik & judul halaman.
+- **Identitas situs** (khusus **admin platform**, `/platform/pengaturan`): nama situs/brand, tagline, deskripsi, nomor WhatsApp utama, alamat, catatan footer. Perubahan langsung berlaku di website publik & judul halaman. Owner organisasi melihat informasi bahwa identitas situs dikelola admin platform dan tidak dapat mengubahnya dari `/manage/pengaturan`.
 - **Rekening bank resmi** per properti: nama bank, nomor rekening, atas nama, status aktif. Hanya rekening aktif yang tampil di website publik dan halaman pembayaran. Owner dapat menambah, mengubah, menghapus, dan menonaktifkan rekening.
 
 > Tangkapan layar: [`17-pengaturan.jpg`](screenshots/17-pengaturan.jpg).
@@ -428,6 +437,23 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 
 > Tangkapan layar: [`22-notifikasi.jpg`](screenshots/22-notifikasi.jpg), [`23-halaman-notifikasi.jpg`](screenshots/23-halaman-notifikasi.jpg), [`27-offline.jpg`](screenshots/27-offline.jpg), [`30-profil-preferensi.jpg`](screenshots/30-profil-preferensi.jpg), [`31-kebijakan-privasi.jpg`](screenshots/31-kebijakan-privasi.jpg), [`32-halaman-404.jpg`](screenshots/32-halaman-404.jpg).
 
+## 16A. SaaS Multi-Tenant & Langganan
+
+- **Organisasi** (`organizations`): nama, slug unik, owner, paket (`starter`/`pro`/`business`), status langganan (`trial`/`active`/`expired`/`suspended`), `trial_ends_at`, `subscription_ends_at`, `requested_plan`/`requested_at`, catatan internal. Tabel `users`, `properties`, `bank_mutations`, `activity_logs` memiliki `organization_id`; `users.is_platform_admin` menandai admin platform.
+- **Paket & batas**: Starter Rp 99.000/bln (2 properti, 25 unit), Pro Rp 249.000/bln (10 properti, 200 unit), Bisnis Rp 499.000/bln (50 properti, 1.000 unit). Pembuatan properti/unit (termasuk impor unit) yang melebihi batas paket ditolak dengan pesan yang menyebut paket & batasnya.
+- **Isolasi data**:
+  - `User::accessiblePropertyIds()` untuk owner dibatasi pada properti dengan `organization_id` miliknya; `canAccessProperty()`/`hasPermissionOn()` menolak properti organisasi lain (403), termasuk notifikasi staf.
+  - Staf & akun portal penghuni yang dibuat mewarisi organisasi owner; undangan portal tidak dapat menautkan email milik organisasi lain.
+  - Pengaturan rekening bank, daftar staff/penghuni, log aktivitas, mutasi bank, PDF tagihan/kontrak, dan laporan mengikuti organisasi pengguna. Upaya mengakses/mengubah data organisasi lain melalui ID langsung menghasilkan 403/404.
+  - Pengaturan identitas situs dipindahkan ke admin platform; owner hanya mengelola rekening bank.
+- **Pendaftaran & harga**: `/daftar` (nama bisnis, nama owner, email, kata sandi, paket) membuat organisasi berstatus `trial` 14 hari + owner (`role=manager`, `organization_id`) dan langsung login. `/harga` menjelaskan paket & FAQ.
+- **Langganan** (`/manage/langganan`, owner): status, sisa hari, pemakaian vs batas (properti/unit/staf), pilihan paket (POST `/manage/langganan/pilih` mencatat `requested_plan`), tombol **Konfirmasi via WhatsApp**. Aktivasi/perpanjangan dilakukan manual oleh admin platform setelah pembayaran.
+- **Middleware `org.active`** pada rute pengelola: bila organisasi kedaluwarsa/ditangguhkan, owner diarahkan ke `/manage/langganan` (hanya rute `manage.subscription.*` yang diizinkan) dan staf mendapat 403. Portal penghuni tetap dapat diakses.
+- **Admin platform** (`/platform`, middleware `platform`): daftar & ringkasan organisasi (total/aktif/trial/kedaluwarsa/ditangguhkan/permintaan paket), form kelola organisasi (paket, status, tanggal trial/langganan, catatan, tandai permintaan dipenuhi), tombol **Aktifkan 30 hari**, pengaturan situs platform (`/platform/pengaturan`), dan CRUD artikel SEO. Akun dibuat via `php artisan platform:admin {email} {--name=} {--password=}`; demo: `platform@herakos.test` / `password`. Admin platform tidak dapat mengakses menu pengelola organisasi (403).
+- Test: `MultiTenantTest` (7 test) & `SeoArticleTest` (5 test).
+
+> Tangkapan layar: [`50-harga.jpg`](screenshots/50-harga.jpg), [`51-daftar.jpg`](screenshots/51-daftar.jpg), [`52-platform-organisasi.jpg`](screenshots/52-platform-organisasi.jpg), [`54-langganan.jpg`](screenshots/54-langganan.jpg), [`17-pengaturan.jpg`](screenshots/17-pengaturan.jpg).
+
 ## 17. Keamanan
 
 - **Notifikasi** hanya dapat dibaca/ditandai oleh pemiliknya (query selalu dibatasi `notifiable_id = user yang login`); service worker tidak menyimpan HTML terautentikasi sehingga tidak ada kebocoran data antar pengguna pada perangkat bersama.
@@ -457,7 +483,7 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 
 **Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, Dependabot & CodeQL, manajemen deposit & refund check-out, denda keterlambatan otomatis, tiket maintenance dari portal, broadcast pengumuman per properti, impor data awal CSV/XLSX (termasuk riwayat pembayaran/saldo awal), verifikasi dua langkah (2FA) owner & staf, halaman Log Aktivitas, kalender ketersediaan unit, dokumen PDF tagihan & kontrak sewa, rencana cicilan tagihan, rekonsiliasi mutasi bank/QRIS, serta manajemen sesi/perangkat login.
 
-**Belum tercakup (kandidat pengembangan berikutnya):** integrasi API bank/QRIS resmi (rekonsiliasi saat ini berbasis impor mutasi), multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
+**Belum tercakup (kandidat pengembangan berikutnya):** integrasi API bank/QRIS resmi (rekonsiliasi saat ini berbasis impor mutasi), payment gateway/langganan otomatis (aktivasi SaaS masih manual oleh admin platform), WhatsApp Business API, domain/subdomain kustom per organisasi, dan rekomendasi konten artikel otomatis berbasis AI.
 
 **Ide pengembangan lanjutan:**
 - Preferensi notifikasi per pengguna (kategori mana yang dikirim push) dan penjadwalan jam tenang.

@@ -4,6 +4,29 @@ Semua perubahan penting pada Herakos dicatat di berkas ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek ini menggunakan [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.7.0] - 2026-12-31
+
+Rilis **SaaS Multi-Tenant & Konten SEO**: organisasi terisolasi dengan pendaftaran mandiri dan paket langganan, dashboard admin platform, halaman harga, serta modul artikel SEO (CRUD + halaman publik + sitemap/JSON-LD).
+
+### Ditambahkan
+
+- **SaaS multi-tenant**: migrasi `2026_12_31_000023_create_organizations_and_add_multi_tenant_columns` (tabel `organizations`; kolom `organization_id` pada `users`, `properties`, `bank_mutations`, `activity_logs`; `users.is_platform_admin`; backfill data lama ke organisasi default). Model `Organization` dengan paket **Starter** (Rp 99.000/bln, 2 properti/25 unit), **Pro** (Rp 249.000/bln, 10 properti/200 unit), **Bisnis** (Rp 499.000/bln, 50 properti/1.000 unit), status `trial/active/expired/suspended`, dan tanggal trial/langganan.
+- **Isolasi organisasi**: `User::accessiblePropertyIds()`/`canAccessProperty()`/`hasPermissionOn()` dibatasi `organization_id`; staf & akun portal yang dibuat mewarisi organisasi owner; staf/penghuni/rekening/log aktivitas/mutasi bank/PDF/rekening bank tidak dapat diakses lintas organisasi; notifikasi staf mengikuti organisasi properti.
+- **Pendaftaran mandiri & harga**: `/daftar` (`Auth\RegisterController` + halaman `Auth/Register`) membuat organisasi trial 14 hari + owner dan langsung login; halaman publik `/harga` (`PricingController` + `public/pricing.blade.php`) dengan paket, FAQ, dan JSON-LD Product/Offer; tautan di halaman masuk, navigasi & footer publik, dan sitemap.
+- **Paket & batas pemakaian**: properti/unit melebihi batas paket ditolak saat membuat properti/unit maupun impor unit (pesan menyebut paket & batas).
+- **Langganan owner**: `/manage/langganan` (`SubscriptionController` + halaman `Manage/Subscription/Index`) menampilkan status, sisa hari, pemakaian vs batas, pilihan paket (POST `/manage/langganan/pilih` mencatat permintaan), dan tombol konfirmasi WhatsApp. Middleware `org.active` mengarahkan owner organisasi kedaluwarsa/ditangguhkan ke halaman Langganan dan memberi 403 untuk staf; portal penghuni tetap dapat diakses.
+- **Admin platform**: middleware `platform` + rute `routes/platform.php`; `/platform` (`Platform\DashboardController` + `Platform/Index`) menampilkan ringkasan & daftar organisasi, form kelola paket/status/tanggal/catatan/permintaan paket, dan aksi **Aktifkan 30 hari**; `/platform/pengaturan` memindahkan pengaturan identitas situs dari owner ke admin platform (owner hanya mengelola rekening bank); perintah artisan `platform:admin {email} {--name=} {--password=}`. Akun demo `platform@herakos.test` / `password`.
+- **Konten SEO / artikel**: migrasi `2026_12_31_000024_create_articles_table`, model `Article`, CRUD admin platform (`Platform\ArticleController` + halaman `Platform/Articles/Index` & `Form`) dengan sampul, kategori, ringkasan, Markdown, meta title/description, jadwal terbit; halaman publik `/artikel` & `/artikel/{slug}` (`Public\ArticleController` + `public/articles/*`) dengan pencarian, filter kategori, artikel terkait, penghitung tampilan, Open Graph `article`, JSON-LD `BlogPosting` + `BreadcrumbList`, dan entri `sitemap.xml`; seeder menambahkan 4 artikel contoh + gambar sampul.
+- **Screenshot** (total 56 berkas): `48-artikel`, `49-artikel-detail`, `50-harga`, `51-daftar`, `52-platform-organisasi`, `53-platform-artikel`, `54-langganan`, serta pembaruan `17-pengaturan`.
+- **E2E** menjadi 10 skenario (menambah alur admin platform, artikel publik, harga, pendaftaran, langganan, dan pengaturan owner).
+
+### Diubah
+
+- Total test menjadi **209 test PHPUnit (2.775 assertion)**; `MultiTenantTest` (7 test) & `SeoArticleTest` (5 test) baru. E2E Playwright **10 skenario**.
+- `PropertyFactory` mengisi `organization_id` organisasi default; `AccessService::logActivity()` mencatat `organization_id`; `BankMutation` & `ActivityLog` ter-scope organisasi; `DocumentPdfService` memilih owner sesuai organisasi kontrak.
+- `/manage/pengaturan` tidak lagi mengubah identitas situs (dipindah ke `/platform/pengaturan`); test `ManagerCrudTest` disesuaikan.
+- README, `docs/FITUR.md`, `docs/PANDUAN_PENGGUNAAN.md`, dan `docs/DEPLOY_CPANEL.md` diperbarui untuk SaaS, langganan, admin platform, artikel SEO, dan migrasi baru.
+
 ## [1.6.0] - 2026-12-31
 
 Rilis "Migrasi & Keamanan": impor riwayat pembayaran/saldo awal, 2FA untuk staf, halaman Log Aktivitas, kalender ketersediaan unit, serta dokumen PDF tagihan & kontrak sewa.

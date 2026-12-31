@@ -150,22 +150,41 @@ php artisan view:cache
 
 Jika `php` di Terminal memanggil versi yang salah, pilih versi lewat MultiPHP Manager atau panggil binary-nya langsung, misalnya `/usr/local/bin/php8.4` atau `/opt/alt/php84/usr/bin/php` (cek dengan `which php` / `php -v`).
 
-### Membuat Akun Owner Pertama (tanpa data demo)
+### Membuat Akun Owner Pertama & Admin Platform (tanpa data demo)
 
-**Jangan** menjalankan `php artisan db:seed` di produksi karena `DatabaseSeeder` membuat data contoh (properti, tagihan, dan kredensial demo `@herakos.test`). Buat akun owner langsung:
+**Jangan** menjalankan `php artisan db:seed` di produksi karena `DatabaseSeeder` membuat data contoh (properti, tagihan, artikel, dan kredensial demo `@herakos.test`).
+
+**Cara disarankan (SaaS):** buka `https://domainanda.com/daftar`, daftarkan bisnis pertama Anda (uji coba 14 hari), lalu aktifkan paket lewat halaman admin platform.
+
+Buat akun **admin platform** terlebih dahulu (untuk mengelola organisasi, langganan, pengaturan situs, dan artikel SEO):
 
 ```bash
-php artisan tinker --execute="App\Models\User::create(['name' => 'Nama Pemilik', 'email' => 'pemilik@domainanda.com', 'password' => 'GantiDenganSandiYangKuat123!', 'role' => 'manager', 'is_active' => true, 'email_verified_at' => now()]);"
+php artisan platform:admin admin@domainanda.com --name="Admin Platform"
+# atau tentukan kata sandi sendiri:
+php artisan platform:admin admin@domainanda.com --name="Admin Platform" --password="GantiDenganSandiYangKuat123!"
+```
+
+Bila ingin membuat owner organisasi langsung lewat Terminal, sertakan `organization_id` (migrasi `000023` membuat organisasi default `Herakos`):
+
+```bash
+php artisan tinker --execute="$org = App\Models\Organization::first(); App\Models\User::create(['organization_id' => $org?->id, 'name' => 'Nama Pemilik', 'email' => 'pemilik@domainanda.com', 'password' => 'GantiDenganSandiYangKuat123!', 'role' => 'manager', 'is_active' => true, 'email_verified_at' => now()]);"
 ```
 
 (kata sandi otomatis di-hash oleh cast `hashed` pada model `User`).
 
-Setelah itu login di `https://domainanda.com/masuk`, lalu buka:
+Setelah itu login sebagai admin platform di `/masuk` (diarahkan ke `/platform`):
 
-1. **Pengaturan** (`/manage/pengaturan`) — nama situs, nomor WhatsApp admin, teks footer, rekening bank.
-2. **Properti** (`/manage/properti`) — buat properti, unit, fasilitas, publikasi.
-3. **QRIS** (`/manage/qris`) — unggah gambar QRIS statis resmi merchant per properti (atau tempel payload) dan uji preview nominal sebelum diaktifkan.
-4. **Staf** (`/manage/staf`) — undang staf dan tetapkan preset/izin per properti.
+1. **Pengaturan Situs** (`/platform/pengaturan`) — nama situs, tagline, deskripsi, nomor WhatsApp utama, alamat, footer.
+2. **Organisasi & Langganan** (`/platform`) — kelola paket/status/tanggal berakhir organisasi, aktifkan permintaan paket.
+3. **Artikel SEO** (`/platform/artikel`) — tulis artikel panduan yang tampil di `/artikel` dan sitemap.
+
+Lalu login sebagai owner organisasi:
+
+1. **Langganan** (`/manage/langganan`) — cek status & batas paket, kirim permintaan paket.
+2. **Pengaturan** (`/manage/pengaturan`) — rekening bank resmi per properti.
+3. **Properti** (`/manage/properti`) — buat properti, unit, fasilitas, publikasi.
+4. **QRIS** (`/manage/qris`) — unggah gambar QRIS statis resmi merchant per properti (atau tempel payload) dan uji preview nominal sebelum diaktifkan.
+5. **Staf** (`/manage/staf`) — undang staf dan tetapkan preset/izin per properti.
 
 > Untuk uji coba/demo di server staging, `php artisan migrate:fresh --seed --force` boleh dijalankan, tetapi ganti semua kata sandi demo dan hapus data demo sebelum produksi.
 
@@ -206,7 +225,7 @@ php artisan fees:apply
 php artisan reminders:send
 ```
 
-Catatan: `reminders:send` membutuhkan tabel `invoices.reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at` (sudah ada di migrasi `add_reminder_columns_to_invoices_table`). `fees:apply` membutuhkan kolom denda pada `properties`/`invoices` dan tabel `maintenance_tickets`, `announcements`, serta kolom penyelesaian deposit pada `tenancies` (migrasi `2026_12_30_000016`–`000019`). Fitur 2FA owner membutuhkan kolom `two_factor_*` pada `users` (migrasi `2026_12_30_000020`), rencana cicilan membutuhkan tabel `invoice_installments` + kolom `payments.installment_id` (migrasi `000021`), dan rekonsiliasi membutuhkan tabel `bank_mutations` (migrasi `000022`). Jalankan `php artisan migrate --force` saat upgrade. Manajemen perangkat/sesi login di Profil memerlukan `SESSION_DRIVER=database` (default proyek) dan tabel `sessions` (sudah ada di migrasi bawaan Laravel) — pastikan `.env` produksi tidak mengganti driver sesi ke `file`/`cookie` bila fitur ini ingin dipakai. Impor data awal tidak memerlukan ekstensi tambahan (pembaca XLSX memakai `ZipArchive` yang juga dipakai ekspor laporan); pastikan `upload_max_filesize`/`post_max_size` cukup (lihat Bagian 8). Pengiriman email memakai `notify_email()` yang menelan error dan mencatatnya ke log sehingga kegagalan SMTP tidak menggagalkan scheduler.
+Catatan: `reminders:send` membutuhkan tabel `invoices.reminder_h3_at`, `reminder_due_at`, `reminder_overdue_at` (sudah ada di migrasi `add_reminder_columns_to_invoices_table`). `fees:apply` membutuhkan kolom denda pada `properties`/`invoices` dan tabel `maintenance_tickets`, `announcements`, serta kolom penyelesaian deposit pada `tenancies` (migrasi `2026_12_30_000016`–`000019`). Fitur 2FA owner/staf membutuhkan kolom `two_factor_*` pada `users` (migrasi `2026_12_30_000020`), rencana cicilan membutuhkan tabel `invoice_installments` + kolom `payments.installment_id` (migrasi `000021`), rekonsiliasi membutuhkan tabel `bank_mutations` (migrasi `000022`), SaaS multi-tenant membutuhkan tabel `organizations` + kolom `organization_id`/`is_platform_admin` (migrasi `2026_12_31_000023`), dan artikel SEO membutuhkan tabel `articles` (migrasi `2026_12_31_000024`). Jalankan `php artisan migrate --force` saat upgrade. Manajemen perangkat/sesi login di Profil memerlukan `SESSION_DRIVER=database` (default proyek) dan tabel `sessions` (sudah ada di migrasi bawaan Laravel) — pastikan `.env` produksi tidak mengganti driver sesi ke `file`/`cookie` bila fitur ini ingin dipakai. Impor data awal tidak memerlukan ekstensi tambahan (pembaca XLSX memakai `ZipArchive` yang juga dipakai ekspor laporan); pastikan `upload_max_filesize`/`post_max_size` cukup (lihat Bagian 8). Pengiriman email memakai `notify_email()` yang menelan error dan mencatatnya ke log sehingga kegagalan SMTP tidak menggagalkan scheduler.
 
 ## 8. Batas Upload & PHP
 

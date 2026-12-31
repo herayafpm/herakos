@@ -1,15 +1,16 @@
 # Panduan Penggunaan Herakos
 
-Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, **Penghuni**, dan **Pengunjung**. Untuk penjelasan konsep & aturan bisnis, lihat [`FITUR.md`](FITUR.md).
+Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, **Penghuni**, **Admin Platform**, dan **Pengunjung**. Untuk penjelasan konsep & aturan bisnis, lihat [`FITUR.md`](FITUR.md).
 
 ## 1. Peran & Halaman Penting
 
 | Peran | Halaman awal setelah login | Fitur utama |
 | --- | --- | --- |
-| Owner / Manager | `/manage` | Semua fitur + staf, rekening, QRIS, pengaturan situs, audit |
+| Owner / Manager | `/manage` | Semua fitur organisasi + staf, rekening, QRIS, langganan, audit |
 | Staf (per properti) | `/manage` | Operasional / keuangan sesuai preset & izin yang diberikan |
 | Penghuni | `/portal` | Tagihan, pembayaran, riwayat pembayaran |
-| Pengunjung | `/` | Cari properti, tanya, booking online & bayar DP tanpa akun |
+| Admin Platform | `/platform` | Kelola organisasi & langganan, pengaturan situs, artikel SEO |
+| Pengunjung | `/` | Cari properti, baca artikel, lihat harga, daftar bisnis, tanya, booking online & bayar DP tanpa akun |
 
 **Akun demo** (hasil `php artisan migrate:fresh --seed`, kata sandi `password`):
 
@@ -19,6 +20,7 @@ Panduan langkah demi langkah memakai Herakos sesuai peran: **Owner**, **Staf**, 
 | Staf Operasional (Kos Melati Jaya) | `operasional@herakos.test` |
 | Staf Keuangan (Kos Melati Jaya & Griya Asri Kontrakan) | `keuangan@herakos.test` |
 | Penghuni (Budi Santoso, Kos Melati Jaya) | `penghuni@herakos.test` |
+| Admin Platform | `platform@herakos.test` |
 
 | Halaman | Path |
 | --- | --- |
@@ -111,13 +113,12 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
 
 ## 3. Panduan Owner
 
-### 3.1 Mengatur identitas situs & rekening bank
+### 3.1 Mengatur rekening bank (identitas situs dikelola admin platform)
 
-![Pengaturan situs dan rekening](screenshots/17-pengaturan.jpg)
+![Pengaturan rekening bank](screenshots/17-pengaturan.jpg)
 
-1. Buka **Pengaturan** (hanya owner).
-2. Isi **Identitas situs**: nama situs/brand, tagline, deskripsi, nomor WhatsApp utama (format `08xx` atau `628xx`), alamat, dan catatan footer → **Simpan pengaturan**. Perubahan langsung berlaku di website publik dan judul halaman.
-3. Di panel **Rekening bank resmi**, pilih properti → **+ Rekening** → isi nama bank, nomor rekening, atas nama → simpan. Rekening dapat dinonaktifkan/diaktifkan, diubah, atau dihapus. Hanya rekening **aktif** yang tampil ke publik dan di halaman pembayaran.
+1. Buka **Pengaturan** (hanya owner). Identitas situs (nama brand, tagline, deskripsi, nomor WhatsApp utama, alamat, footer) kini dikelola **admin platform** melalui `/platform/pengaturan`; owner melihat informasi tersebut dan tidak dapat mengubahnya dari sini.
+2. Di panel **Rekening bank resmi**, pilih properti → **+ Rekening** → isi nama bank, nomor rekening, atas nama → simpan. Rekening dapat dinonaktifkan/diaktifkan, diubah, atau dihapus. Hanya rekening **aktif** milik properti di organisasi Anda yang tampil ke publik dan di halaman pembayaran.
 
 ### 3.2 Menambah properti
 
@@ -616,3 +617,40 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | Halaman Log Aktivitas tidak bisa dibuka staf | Memang khusus owner. Staf yang membuka `/manage/log-aktivitas` diarahkan kembali ke dashboard. |
 | Kalender tidak menampilkan unit yang dicari | Periksa filter **Properti** dan **Bulan**; pastikan Anda memiliki izin pada properti tersebut. Booking berstatus ditolak/kedaluwarsa/dibatalkan/dikonversi tidak ditampilkan, dan kontrak nonaktif juga tidak. |
 | PDF tagihan/kontrak gagal diunduh | Pastikan ekstensi PHP `dom`, `mbstring`, dan `gd` aktif (kebutuhan aplikasi). Staf operasional tidak dapat mengunduh PDF tagihan (memerlukan izin keuangan), tetapi dapat mengunduh kontrak PDF. |
+| Tidak bisa menambah properti/unit padahal data belum banyak | Periksa batas paket di menu **Langganan** (Starter 2 properti/25 unit, Pro 10/200, Bisnis 50/1.000). Minta admin platform menaikkan paket bila perlu. |
+| Menu pengelola tiba-tiba mengarah ke halaman Langganan | Masa uji coba/langganan organisasi sudah berakhir atau ditangguhkan. Pilih paket dan konfirmasi ke admin platform untuk aktivasi. |
+| Staf mendapat 403 saat organisasi kedaluwarsa | Staf mengikuti status langganan organisasi; owner perlu memperpanjang langganan terlebih dahulu. |
+| Tidak bisa mengubah nama situs / WhatsApp utama dari Pengaturan | Identitas situs adalah pengaturan tingkat platform; hubungi admin platform atau buka `/platform/pengaturan` sebagai admin platform. |
+
+---
+
+## 10. SaaS, Langganan, dan Admin Platform
+
+### 10.1 Mendaftar organisasi baru (owner)
+
+![Halaman pendaftaran](screenshots/51-daftar.jpg)
+
+1. Buka `/daftar` (tautan juga tersedia di halaman masuk, footer publik, dan halaman `/harga`).
+2. Pilih paket (**Starter**, **Pro**, atau **Bisnis**) — lihat perbandingan di [`/harga`](screenshots/50-harga.jpg).
+3. Isi nama bisnis/organisasi, nama lengkap, email, dan kata sandi (minimal 8 karakter) → klik **Daftar & mulai uji coba 14 hari**.
+4. Organisasi baru dibuat dengan status **Masa uji coba** selama 14 hari dan Anda langsung masuk sebagai owner. Data organisasi Anda terisolasi dari organisasi lain.
+
+### 10.2 Mengelola langganan (owner)
+
+![Halaman langganan](screenshots/54-langganan.jpg)
+
+1. Buka menu **Langganan** di sidebar owner (`/manage/langganan`). Kartu **Status organisasi** menampilkan paket, status, tanggal berakhir, dan sisa hari; kartu **Pemakaian paket** menampilkan jumlah properti & unit terhadap batas.
+2. Pada **Pilih paket**, klik tombol paket yang diinginkan (**Pilih paket ini** / **Perpanjang paket ini**) untuk mencatat permintaan aktivasi ke admin platform.
+3. Klik **Konfirmasi via WhatsApp** untuk menghubungi admin platform dan menyelesaikan pembayaran. Setelah dikonfirmasi, admin platform mengaktifkan paket dan status berubah menjadi **Aktif**.
+4. Bila langganan kedaluwarsa/ditangguhkan, owner otomatis diarahkan ke halaman ini saat membuka menu pengelola sampai langganan diperpanjang.
+
+### 10.3 Admin platform: organisasi, pengaturan situs, dan artikel SEO
+
+![Dashboard admin platform](screenshots/52-platform-organisasi.jpg)
+
+1. Masuk dengan akun admin platform (demo: `platform@herakos.test` / `password`; produksi: buat via `php artisan platform:admin email@domain --name="Nama"`). Anda diarahkan ke `/platform`.
+2. **Organisasi & Langganan**: lihat ringkasan (total/aktif/trial/kedaluwarsa/ditangguhkan/permintaan paket) dan daftar organisasi beserta owner, paket, status, pemakaian, dan permintaan paket. Klik **Kelola** untuk mengubah paket, status (`trial`/`active`/`expired`/`suspended`), tanggal uji coba/berakhir, catatan internal, dan menandai permintaan paket sudah dipenuhi. Tombol **Aktifkan 30 hari** memperpanjang paket aktif satu bulan.
+3. **Pengaturan Situs** (`/platform/pengaturan`): ubah nama situs, tagline, deskripsi, nomor WhatsApp utama, alamat, dan catatan footer yang tampil di website publik & email.
+4. **Artikel SEO** (`/platform/artikel`): klik **Tulis artikel**, isi judul, kategori, ringkasan, isi (Markdown: `## sub-judul`, `- daftar`, `**tebal**`, `[tautan](https://...)`), meta title/description, sampul, centang **Terbitkan artikel** dan tanggal terbit → **Simpan artikel**. Artikel terbit otomatis tampil di `/artikel`, `/artikel/{slug}`, sitemap, dan artikel terkait.
+
+> Tips SEO: Gunakan kata kunci yang dicari calon penghuni/pemilik (mis. "harga sewa kos", "perjanjian sewa", "tunggakan kos"), tulis meta description 120–160 karakter, dan unggah sampul 1200×675 px.
