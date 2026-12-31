@@ -72,6 +72,12 @@ export default function Login({ status }: { status?: string | null }) {
                 <p className="mt-5 text-center text-xs text-slate-500">
                     Penghuni dengan akun portal juga dapat masuk melalui halaman ini.
                 </p>
+                <p className="mt-2 text-center text-xs text-slate-500">
+                    Belum punya akun pengelola?{' '}
+                    <Link href="/daftar" className="font-semibold text-emerald-700 hover:underline">
+                        Daftarkan bisnis kos Anda — gratis 14 hari
+                    </Link>
+                </p>
 
                 {import.meta.env.DEV ? (
                     <div className="mt-5 rounded-xl bg-slate-50 p-4 text-xs leading-6 text-slate-500">
@@ -79,6 +85,7 @@ export default function Login({ status }: { status?: string | null }) {
                         <p>Owner: <span className="font-mono">owner@herakos.test</span> / <span className="font-mono">password</span></p>
                         <p>Staf: <span className="font-mono">operasional@herakos.test</span> atau <span className="font-mono">keuangan@herakos.test</span> / <span className="font-mono">password</span></p>
                         <p>Penghuni: <span className="font-mono">penghuni@herakos.test</span> / <span className="font-mono">password</span></p>
+                        <p>Admin platform: <span className="font-mono">platform@herakos.test</span> / <span className="font-mono">password</span></p>
                     </div>
                 ) : null}
             </div>

@@ -173,10 +173,15 @@ class TenantController extends Controller
         }
 
         $existingUser = User::query()->whereRaw('LOWER(email) = ?', [strtolower($tenant->email)])->first();
+        $organizationId = Property::query()->whereKey($propertyId)->value('organization_id');
 
         if ($existingUser) {
             if (! $existingUser->isTenant()) {
                 return back()->with('error', 'Email ini sudah terdaftar sebagai pengguna lain (bukan penghuni).');
+            }
+
+            if ((int) $existingUser->organization_id !== (int) $organizationId) {
+                return back()->with('error', 'Email ini terdaftar pada organisasi lain dan tidak dapat ditautkan ke penghuni ini.');
             }
 
             if ($existingUser->tenant()->exists()) {
@@ -186,6 +191,7 @@ class TenantController extends Controller
             $user = $existingUser;
         } else {
             $user = User::create([
+                'organization_id' => $organizationId,
                 'name' => $tenant->name,
                 'email' => $tenant->email,
                 'phone' => $tenant->phone,

@@ -30,6 +30,7 @@ interface Props {
         footer_note: string;
     };
     properties: PropertyBank[];
+    canEditSite: boolean;
 }
 
 function BankFormModal({
@@ -155,7 +156,7 @@ function BankFormModal({
     );
 }
 
-export default function SettingsIndex({ settings, properties }: Props) {
+export default function SettingsIndex({ settings, properties, canEditSite }: Props) {
     const [bankModalOpen, setBankModalOpen] = useState(false);
     const [editingBank, setEditingBank] = useState<BankAccount | null>(null);
     const [bankPropertyId, setBankPropertyId] = useState<number | null>(null);
@@ -197,6 +198,7 @@ export default function SettingsIndex({ settings, properties }: Props) {
             <PageHeader title="Pengaturan" description="Identitas situs publik dan rekening bank resmi per properti. Hanya owner yang dapat mengubah pengaturan ini." />
 
             <div className="grid gap-6 xl:grid-cols-12">
+                {canEditSite ? (
                 <div className="xl:col-span-7">
                     <SectionCard title="Identitas situs" description="Tampil di website publik, judul halaman, dan informasi kontak.">
                         <form onSubmit={submitSite} className="space-y-4">
@@ -261,8 +263,18 @@ export default function SettingsIndex({ settings, properties }: Props) {
                         </form>
                     </SectionCard>
                 </div>
+                ) : (
+                    <div className="xl:col-span-12">
+                        <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3.5 text-sm leading-6 text-sky-900">
+                            <p className="font-semibold">Identitas situs dikelola admin platform</p>
+                            <p className="mt-0.5 text-xs leading-5 text-sky-800">
+                                Nama situs, tagline, deskripsi, nomor WhatsApp utama, dan footer diatur oleh admin platform. Hubungi admin platform bila perlu mengubahnya.
+                            </p>
+                        </div>
+                    </div>
+                )}
 
-                <div className="xl:col-span-5">
+                <div className={canEditSite ? 'xl:col-span-5' : 'xl:col-span-12'}>
                     <SectionCard title="Rekening bank resmi" description="Dikelompokkan per properti. Hanya rekening aktif yang tampil ke publik.">
                         {properties.length === 0 ? (
                             <p className="text-sm text-slate-500">Belum ada properti.</p>

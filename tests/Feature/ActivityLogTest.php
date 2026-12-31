@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ActivityLog;
+use App\Models\Organization;
 use App\Models\Property;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,6 +19,7 @@ class ActivityLogTest extends TestCase
     private function log(array $attributes = []): ActivityLog
     {
         $log = ActivityLog::create([
+            'organization_id' => $attributes['organization_id'] ?? Organization::query()->orderBy('id')->value('id'),
             'user_id' => $attributes['user_id'] ?? null,
             'property_id' => $attributes['property_id'] ?? null,
             'action' => $attributes['action'] ?? 'test.action',
@@ -37,8 +39,9 @@ class ActivityLogTest extends TestCase
 
     public function test_owner_can_view_and_filter_activity_logs(): void
     {
-        $owner = User::factory()->manager()->create();
-        $staff = User::factory()->staff()->create();
+        $organizationId = Organization::query()->orderBy('id')->value('id');
+        $owner = User::factory()->manager()->create(['organization_id' => $organizationId]);
+        $staff = User::factory()->staff()->create(['organization_id' => $organizationId]);
         $propertyA = Property::factory()->create(['name' => 'Kos Melati Jaya']);
         $propertyB = Property::factory()->create(['name' => 'Griya Asri']);
 
@@ -114,7 +117,7 @@ class ActivityLogTest extends TestCase
 
     public function test_activity_log_is_paginated(): void
     {
-        $owner = User::factory()->manager()->create();
+        $owner = User::factory()->manager()->create(['organization_id' => Organization::query()->orderBy('id')->value('id')]);
 
         foreach (range(1, 35) as $index) {
             $this->log([

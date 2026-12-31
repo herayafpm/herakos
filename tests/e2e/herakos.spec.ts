@@ -41,6 +41,23 @@ test.describe('Website publik', () => {
         await expect(page.locator('#unit')).toContainText('Kamar A3');
         await expect(page.locator('#unit').getByRole('button', { name: /Booking unit ini/i }).first()).toBeVisible();
         await expect(page.locator('a[href*="wa.me"]').first()).toBeVisible();
+
+        // Konten SEO: daftar artikel & artikel terbit.
+        await page.goto('/artikel');
+        await expect(page.getByRole('heading', { name: /Wawasan untuk pemilik/i })).toBeVisible();
+        await expect(page.getByText('Cara Menghitung Harga Sewa Kos yang Wajar').first()).toBeVisible();
+        await page.goto('/artikel/cara-menghitung-harga-sewa-kos-yang-wajar');
+        await expect(page).toHaveURL(/\/artikel\/cara-menghitung-harga-sewa-kos-yang-wajar$/);
+        await expect(page.getByRole('heading', { name: 'Cara Menghitung Harga Sewa Kos yang Wajar', level: 1 })).toBeVisible();
+        await expect(page.getByRole('heading', { name: '1. Hitung biaya operasional per kamar' })).toBeVisible();
+
+        // Halaman harga & pendaftaran SaaS.
+        await page.goto('/harga');
+        await expect(page.getByRole('heading', { name: /Harga sederhana untuk setiap skala/i })).toBeVisible();
+        await expect(page.getByText('Rp 99.000').first()).toBeVisible();
+        await page.goto('/daftar');
+        await expect(page.getByRole('heading', { name: /Daftarkan bisnis kos Anda/i })).toBeVisible();
+        await expect(page.getByText(/Gratis uji coba 14 hari/i).first()).toBeVisible();
     });
 
     test('halaman booking publik menampilkan rincian DP dan QRIS dinamis', async ({ page }) => {
@@ -104,6 +121,13 @@ test.describe('Dashboard pengelola', () => {
         await expect(page.getByRole('heading', { name: 'Kalender Ketersediaan Unit', exact: true, level: 1 })).toBeVisible();
         await expect(page.getByText('Kamar A1').first()).toBeVisible();
 
+        await page.goto('/manage/langganan');
+        await expect(page.getByRole('heading', { name: 'Langganan & Paket', level: 1 })).toBeVisible();
+        await expect(page.getByText('Paket saat ini').first()).toBeVisible();
+
+        await page.goto('/manage/pengaturan');
+        await expect(page.getByText('Identitas situs dikelola admin platform').first()).toBeVisible();
+
         await page.goto('/profil');
         await expect(page.getByRole('heading', { name: 'Verifikasi dua langkah (2FA)' })).toBeVisible();
         await expect(page.getByRole('button', { name: /Aktifkan verifikasi dua langkah/i })).toBeVisible();
@@ -164,6 +188,24 @@ test.describe('Portal penghuni', () => {
         await page.goto('/portal/pengumuman');
         await expect(page.getByRole('heading', { name: 'Pengumuman', level: 1 })).toBeVisible();
         await expect(page.getByText('Pemeliharaan air PAM hari Sabtu').first()).toBeVisible();
+    });
+});
+
+test.describe('Admin platform', () => {
+    test('admin platform dapat melihat organisasi, artikel SEO, dan pengaturan situs', async ({ page }) => {
+        await login(page, 'platform@herakos.test');
+
+        await expect(page).toHaveURL(/\/platform$/);
+        await expect(page.getByRole('heading', { name: 'Organisasi & Langganan', level: 1 })).toBeVisible();
+        await expect(page.getByText('Herakos').first()).toBeVisible();
+        await expect(page.getByText('Paket Bisnis').first()).toBeVisible();
+
+        await page.goto('/platform/artikel');
+        await expect(page.getByRole('heading', { name: 'Artikel SEO', exact: true, level: 1 })).toBeVisible();
+        await expect(page.getByText('Cara Menghitung Harga Sewa Kos yang Wajar').first()).toBeVisible();
+
+        await page.goto('/platform/pengaturan');
+        await expect(page.getByRole('heading', { name: 'Pengaturan Situs Platform', level: 1 })).toBeVisible();
     });
 });
 

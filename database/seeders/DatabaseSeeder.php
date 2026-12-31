@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\ActivityLog;
 use App\Models\Announcement;
+use App\Models\Article;
 use App\Models\BankAccount;
 use App\Models\BankMutation;
 use App\Models\Booking;
@@ -14,6 +15,7 @@ use App\Models\Inquiry;
 use App\Models\Invoice;
 use App\Models\InvoiceInstallment;
 use App\Models\MaintenanceTicket;
+use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\Property;
 use App\Models\PropertyPhoto;
@@ -32,20 +34,42 @@ use Illuminate\Support\Facades\Storage;
 
 class DatabaseSeeder extends Seeder
 {
+    private int $organizationId;
+
     public function run(): void
     {
+        $organization = Organization::query()->updateOrCreate(
+            ['slug' => 'herakos'],
+            [
+                'name' => 'Herakos',
+                'plan' => 'business',
+                'subscription_status' => Organization::STATUS_ACTIVE,
+                'trial_ends_at' => null,
+                'subscription_ends_at' => now()->addYears(10),
+            ],
+        );
+        $this->organizationId = $organization->id;
+
         $this->seedSettings();
         $facilities = $this->seedFacilities();
         $categories = $this->seedExpenseCategories();
 
         $properties = $this->seedProperties($facilities);
+
+        foreach ($properties as $entry) {
+            $entry['property']->update(['organization_id' => $this->organizationId]);
+        }
+
         $users = $this->seedUsers($properties);
+        $organization->update(['owner_user_id' => $users['owner']->id]);
+
         $this->seedTenantsAndBilling($properties, $users);
         $this->seedCommunity($properties, $users);
         $this->seedReconciliation($properties);
         $this->seedBookings($properties, $users);
         $this->seedExpenses($properties, $categories, $users);
         $this->seedInquiries($properties);
+        $this->seedArticles($users['platform']);
         $this->seedActivityLogs($properties, $users);
     }
 
@@ -295,22 +319,27 @@ class DatabaseSeeder extends Seeder
     {
         $owner = User::query()->updateOrCreate(
             ['email' => 'owner@herakos.test'],
-            ['name' => 'Rina Wijaya', 'phone' => '081234567890', 'password' => 'password', 'role' => User::ROLE_MANAGER, 'is_active' => true, 'email_verified_at' => now()],
+            ['organization_id' => $this->organizationId, 'is_platform_admin' => false, 'name' => 'Rina Wijaya', 'phone' => '081234567890', 'password' => 'password', 'role' => User::ROLE_MANAGER, 'is_active' => true, 'email_verified_at' => now()],
         );
 
         $operasional = User::query()->updateOrCreate(
             ['email' => 'operasional@herakos.test'],
-            ['name' => 'Dimas Prasetyo', 'phone' => '081298765431', 'password' => 'password', 'role' => User::ROLE_STAFF, 'is_active' => true, 'email_verified_at' => now()],
+            ['organization_id' => $this->organizationId, 'is_platform_admin' => false, 'name' => 'Dimas Prasetyo', 'phone' => '081298765431', 'password' => 'password', 'role' => User::ROLE_STAFF, 'is_active' => true, 'email_verified_at' => now()],
         );
 
         $keuangan = User::query()->updateOrCreate(
             ['email' => 'keuangan@herakos.test'],
-            ['name' => 'Sari Wulandari', 'phone' => '081298765432', 'password' => 'password', 'role' => User::ROLE_STAFF, 'is_active' => true, 'email_verified_at' => now()],
+            ['organization_id' => $this->organizationId, 'is_platform_admin' => false, 'name' => 'Sari Wulandari', 'phone' => '081298765432', 'password' => 'password', 'role' => User::ROLE_STAFF, 'is_active' => true, 'email_verified_at' => now()],
         );
 
         $penghuni = User::query()->updateOrCreate(
             ['email' => 'penghuni@herakos.test'],
-            ['name' => 'Budi Santoso', 'phone' => '081298765433', 'password' => 'password', 'role' => User::ROLE_TENANT, 'is_active' => true, 'email_verified_at' => now()],
+            ['organization_id' => $this->organizationId, 'is_platform_admin' => false, 'name' => 'Budi Santoso', 'phone' => '081298765433', 'password' => 'password', 'role' => User::ROLE_TENANT, 'is_active' => true, 'email_verified_at' => now()],
+        );
+
+        $platform = User::query()->updateOrCreate(
+            ['email' => 'platform@herakos.test'],
+            ['organization_id' => null, 'is_platform_admin' => true, 'name' => 'Admin Platform', 'phone' => null, 'password' => 'password', 'role' => User::ROLE_PLATFORM, 'is_active' => true, 'email_verified_at' => now()],
         );
 
         PropertyUser::query()->updateOrCreate(
@@ -330,7 +359,165 @@ class DatabaseSeeder extends Seeder
             'operasional' => $operasional,
             'keuangan' => $keuangan,
             'penghuni' => $penghuni,
+            'platform' => $platform,
         ];
+    }
+
+    private function seedArticles(User $platform): void
+    {
+        $this->generateImage('public', 'articles/demo-harga-sewa-kos.jpg', 'Menentukan Harga Sewa Kos', ['Studi pasar · Fasilitas · Margin'], [6, 95, 70], [16, 185, 129]);
+        $this->generateImage('public', 'articles/demo-kontrakan-keluarga.jpg', 'Memilih Kontrakan Keluarga', ['Lokasi · Ruang · Keamanan'], [12, 74, 110], [56, 189, 248]);
+        $this->generateImage('public', 'articles/demo-perjanjian-sewa.jpg', 'Perjanjian Sewa yang Jelas', ['Hak · Kewajiban · Deposit'], [77, 124, 15], [163, 230, 53]);
+        $this->generateImage('public', 'articles/demo-tunggakan-sewa.jpg', 'Mengelola Tunggakan Sewa', ['Pengingat · Cicilan · Denda'], [15, 118, 110], [20, 184, 166]);
+
+        $articles = [
+            [
+                'slug' => 'cara-menghitung-harga-sewa-kos-yang-wajar',
+                'title' => 'Cara Menghitung Harga Sewa Kos yang Wajar',
+                'category' => 'Tips Pemilik',
+                'excerpt' => 'Panduan praktis menentukan harga sewa kamar kos berdasarkan lokasi, fasilitas, biaya operasional, dan harga pasar di sekitarnya.',
+                'cover_image' => 'articles/demo-harga-sewa-kos.jpg',
+                'published_at' => now()->subDays(12)->setTime(9, 0),
+                'body' => <<<'MD'
+Menentukan harga sewa kos bukan sekadar mengikuti tetangga. Harga yang terlalu rendah membuat usaha sulit berkembang, sedangkan harga yang terlalu tinggi membuat kamar lama kosong. Berikut langkah praktis yang bisa Anda terapkan.
+
+## 1. Hitung biaya operasional per kamar
+
+Mulai dari biaya tetap dan variabel: listrik, air, internet, kebersihan, perawatan, gaji penjaga, hingga penyusutan perabot. Bagi total biaya bulanan dengan jumlah kamar yang realistis terisi untuk mendapatkan biaya pokok per kamar.
+
+## 2. Bandingkan dengan pasar sekitar
+
+Survei 5–10 kos sejenis dalam radius 1–2 km. Catat harga, fasilitas, ukuran kamar, dan aturan kos. Gunakan angka rata-rata sebagai acuan, lalu posisikan kos Anda berdasarkan keunggulan yang benar-benar dimiliki.
+
+## 3. Pertimbangkan fasilitas yang benar-benar dipakai penghuni
+
+AC, kamar mandi dalam, WiFi cepat, parkir, dan keamanan 24 jam memang menambah nilai. Namun, jangan menaikkan harga untuk fasilitas yang jarang dipakai. Lebih baik fokus pada kualitas yang paling dicari target penghuni Anda.
+
+## 4. Sisihkan margin untuk pengembangan
+
+Targetkan margin sehat setelah seluruh biaya terbayar. Margin ini penting untuk perbaikan berkala, renovasi, dan promosi saat tingkat hunian menurun.
+
+## 5. Evaluasi setiap 6–12 bulan
+
+Pantau tingkat hunian dan keluhan penghuni. Jika hampir selalu penuh dengan daftar tunggu, Anda mungkin bisa menyesuaikan harga secara bertahap. Jika banyak kamar kosong, tinjau ulang fasilitas dan strategi pemasaran sebelum menurunkan harga.
+
+Dengan pencatatan yang rapi di aplikasi, Anda dapat melihat pemasukan, pengeluaran, dan laba per properti sehingga keputusan harga lebih berbasis data.
+MD,
+            ],
+            [
+                'slug' => 'tips-memilih-kontrakan-untuk-keluarga-muda',
+                'title' => 'Tips Memilih Kontrakan untuk Keluarga Muda',
+                'category' => 'Panduan Penghuni',
+                'excerpt' => 'Aspek penting sebelum menyewa kontrakan: lokasi, keamanan, kondisi bangunan, biaya tersembunyi, dan isi perjanjian sewa.',
+                'cover_image' => 'articles/demo-kontrakan-keluarga.jpg',
+                'published_at' => now()->subDays(8)->setTime(9, 0),
+                'body' => <<<'MD'
+Menyewa kontrakan adalah keputusan besar bagi keluarga muda. Selain harga, ada beberapa hal yang sebaiknya diperiksa sebelum membayar DP.
+
+## Periksa lokasi dan akses harian
+
+Lihat jarak ke tempat kerja, sekolah, pasar, dan fasilitas kesehatan. Coba rute perjalanan pada jam sibuk untuk mengetahui kondisi lalu lintas yang sebenarnya.
+
+## Nilai kondisi bangunan
+
+Perhatikan atap, dinding, instalasi listrik, saluran air, dan kunci. Pastikan ventilasi dan pencahayaan cukup. Tanyakan kapan terakhir renovasi dan siapa yang menanggung perbaikan besar.
+
+## Tanyakan biaya di luar sewa
+
+Biaya listrik, air, kebersihan, keamanan, dan parkir bisa berbeda-beda. Minta rincian tertulis agar tidak ada kejutan di bulan pertama.
+
+## Pastikan keamanan lingkungan
+
+Datangi lokasi pada siang dan malam hari. Perhatikan penerangan jalan, pagar, akses keluar-masuk, serta keberadaan pos keamanan.
+
+## Baca perjanjian dengan teliti
+
+Pastikan jangka waktu, harga sewa, deposit, aturan perbaikan, dan ketentuan pengakhiran tertulis jelas. Simpan salinan perjanjian sewa dan kuitansi pembayaran.
+
+Di Herakos, kontrak sewa dan tagihan dapat diunduh dalam format PDF sehingga keluarga Anda memiliki arsip yang rapi dan mudah ditemukan.
+MD,
+            ],
+            [
+                'slug' => 'panduan-perjanjian-sewa-kos-hak-dan-kewajiban',
+                'title' => 'Panduan Perjanjian Sewa Kos: Hak dan Kewajiban Penghuni',
+                'category' => 'Panduan Pemilik',
+                'excerpt' => 'Hal-hal yang perlu dicantumkan dalam perjanjian sewa kos agar hubungan pemilik dan penghuni jelas sejak hari pertama.',
+                'cover_image' => 'articles/demo-perjanjian-sewa.jpg',
+                'published_at' => now()->subDays(4)->setTime(9, 0),
+                'body' => <<<'MD'
+Perjanjian sewa yang jelas melindungi pemilik dan penghuni. Dokumen ini tidak harus rumit, tetapi harus memuat kesepakatan utama secara tertulis.
+
+## Identitas para pihak
+
+Cantumkan nama, kontak, dan nomor identitas pemilik serta penghuni. Untuk penghuni, lampirkan kontak darurat yang dapat dihubungi.
+
+## Objek sewa dan jangka waktu
+
+Sebutkan nama properti, nomor kamar atau unit, tanggal mulai, dan tanggal berakhir. Jika kontrak dapat diperpanjang, jelaskan tata cara pengajuannya.
+
+## Harga sewa, deposit, dan denda
+
+Tuliskan nominal sewa, siklus pembayaran, tanggal jatuh tempo, serta berapa deposit. Jelaskan juga potongan deposit yang diperbolehkan dan kapan dana dikembalikan setelah check-out.
+
+## Aturan penggunaan fasilitas
+
+Bahas aturan jam tamu, kebersihan, parkir, penggunaan dapur bersama, dan hal-hal yang dilarang. Aturan yang jelas mencegah salah paham antar penghuni.
+
+## Perbaikan dan pengakhiran kontrak
+
+Sepakati siapa yang menanggung perbaikan kecil dan besar, bagaimana melaporkan kerusakan, serta prosedur bila kontrak diakhiri lebih awal.
+
+Dengan aplikasi pengelolaan yang baik, perjanjian sewa dapat dibuat otomatis dari data kontrak dan diunduh sebagai PDF ketika dibutuhkan.
+MD,
+            ],
+            [
+                'slug' => 'strategi-mengurangi-tunggakan-pembayaran-kos',
+                'title' => 'Strategi Mengurangi Tunggakan Pembayaran Kos',
+                'category' => 'Keuangan',
+                'excerpt' => 'Langkah preventif dan penanganan manusiawi untuk menjaga arus kas sewa tetap sehat tanpa merusak hubungan dengan penghuni.',
+                'cover_image' => 'articles/demo-tunggakan-sewa.jpg',
+                'published_at' => now()->subDays(1)->setTime(9, 0),
+                'body' => <<<'MD'
+Tunggakan sewa adalah salah satu masalah paling umum pengelola kos. Kabar baiknya, sebagian besar tunggakan dapat dicegah dengan sistem yang rapi.
+
+## Buat pembayaran mudah dan transparan
+
+Sediakan QRIS dan rekening resmi, tampilkan sisa tagihan secara real-time di portal penghuni, dan kirim pengingat sebelum jatuh tempo. Semakin mudah membayar, semakin kecil kemungkinan lupa.
+
+## Terapkan pengingat berjenjang
+
+Mulai dari pengingat halus H-3 sebelum jatuh tempo, pada hari jatuh tempo, lalu setelah lewat jatuh tempo. Gunakan pesan yang sopan dan sertakan tautan tagihan langsung.
+
+## Tawarkan rencana cicilan
+
+Untuk tagihan besar, berikan opsi cicilan dengan jadwal yang jelas. Cicilan membantu penghuni mengatur arus kas sekaligus memberi kepastian penerimaan bagi pengelola. Denda keterlambatan sebaiknya dijelaskan sejak awal dan diterapkan konsisten.
+
+## Catat setiap kesepakatan
+
+Setiap pembayaran sebagian, janji bayar, atau potongan deposit harus tercatat di sistem. Riwayat yang rapi memudahkan pengecekan dan mencegah kesalahpahaman.
+
+## Tindak lanjuti dengan empati
+
+Jika tunggakan berlanjut, hubungi penghuni secara langsung untuk memahami kendala. Solusi seperti perpanjangan tenggang, cicilan, atau kesepakatan pengakhiran kontrak sering lebih efektif daripada konfrontasi.
+
+Dengan laporan piutang dan umur tunggakan yang tersedia otomatis, Anda dapat fokus pada tindakan yang paling mendesak setiap minggu.
+MD,
+            ],
+        ];
+
+        foreach ($articles as $article) {
+            Article::query()->updateOrCreate(
+                ['slug' => $article['slug']],
+                [
+                    ...$article,
+                    'meta_title' => null,
+                    'meta_description' => $article['excerpt'],
+                    'is_published' => true,
+                    'author_id' => $platform->id,
+                    'views' => random_int(18, 140),
+                ],
+            );
+        }
     }
 
     /**
@@ -740,6 +927,7 @@ class DatabaseSeeder extends Seeder
         $mutations = [
             [
                 'raw_hash' => hash('sha256', 'demo-mutasi-001'),
+                'organization_id' => $asri->organization_id,
                 'property_id' => $asri->id,
                 'mutation_date' => today()->subDay()->toDateString(),
                 'amount' => 3500000,
@@ -751,6 +939,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'raw_hash' => hash('sha256', 'demo-mutasi-002'),
+                'organization_id' => $melati->organization_id,
                 'property_id' => $melati->id,
                 'mutation_date' => today()->toDateString(),
                 'amount' => 1500000,
@@ -1005,7 +1194,7 @@ class DatabaseSeeder extends Seeder
         foreach ($logs as [$action, $description, $propertyId, $userId]) {
             ActivityLog::query()->firstOrCreate(
                 ['action' => $action, 'description' => $description],
-                ['property_id' => $propertyId, 'user_id' => $userId],
+                ['organization_id' => $this->organizationId, 'property_id' => $propertyId, 'user_id' => $userId],
             );
         }
     }

@@ -25,11 +25,13 @@ class ReconciliationController extends Controller
         $propertyIds = $this->propertyIds($request);
         abort_if($propertyIds === [], 403);
 
-        $base = BankMutation::query();
+        $organizationId = $request->user()->organization_id;
+        $base = BankMutation::query()->where('organization_id', $organizationId);
         $summaryRows = (clone $base)->get(['status', 'amount']);
 
         $query = BankMutation::query()
             ->with(['property', 'invoice', 'payment', 'matcher'])
+            ->where('organization_id', $organizationId)
             ->where(function ($inner) use ($propertyIds): void {
                 $inner->whereNull('property_id')->orWhereIn('property_id', $propertyIds);
             });

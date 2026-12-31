@@ -37,7 +37,13 @@ class DocumentPdfService
     {
         $tenancy->loadMissing(['property', 'unit', 'tenant', 'booking', 'depositSettler']);
 
-        $manager = User::query()->where('role', User::ROLE_MANAGER)->orderBy('id')->first();
+        $organizationId = $tenancy->property?->organization_id;
+
+        $manager = User::query()
+            ->where('role', User::ROLE_MANAGER)
+            ->when($organizationId, fn ($query) => $query->where('organization_id', $organizationId))
+            ->orderBy('id')
+            ->first();
 
         $html = view('documents.tenancy-contract', [
             'tenancy' => $tenancy,

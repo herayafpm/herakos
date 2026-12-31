@@ -129,6 +129,7 @@ class ReconciliationService
                 }
 
                 BankMutation::create([
+                    'organization_id' => $actor->organization_id,
                     'property_id' => $property?->id,
                     'mutation_date' => $date->toDateString(),
                     'amount' => $amount,
@@ -188,6 +189,7 @@ class ReconciliationService
         $matched = 0;
 
         $mutations = BankMutation::query()
+            ->where('organization_id', $actor->organization_id)
             ->where('status', BankMutation::STATUS_UNMATCHED)
             ->where(function ($query) use ($propertyIds): void {
                 $query->whereNull('property_id')->orWhereIn('property_id', $propertyIds);

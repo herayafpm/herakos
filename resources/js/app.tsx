@@ -1,6 +1,6 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
-import { authLayout, manageLayout, portalLayout, roleLayout } from './Layouts';
+import { authLayout, manageLayout, platformLayout, portalLayout, roleLayout } from './Layouts';
 import { registerServiceWorker } from './lib/pwa';
 
 registerServiceWorker();
@@ -24,6 +24,8 @@ createInertiaApp({
         if (!component.layout) {
             if (name.startsWith('Manage/')) {
                 component.layout = manageLayout;
+            } else if (name.startsWith('Platform/')) {
+                component.layout = platformLayout;
             } else if (name.startsWith('Portal/')) {
                 component.layout = portalLayout;
             } else if (name.startsWith('Auth/')) {

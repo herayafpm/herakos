@@ -19,17 +19,21 @@ use App\Http\Controllers\Manager\RenewalController;
 use App\Http\Controllers\Manager\ReportController;
 use App\Http\Controllers\Manager\SettingController;
 use App\Http\Controllers\Manager\StaffController;
+use App\Http\Controllers\Manager\SubscriptionController;
 use App\Http\Controllers\Manager\TenancyController;
 use App\Http\Controllers\Manager\TenantController;
 use App\Http\Controllers\Manager\UnitController;
 use App\Http\Controllers\PaymentReceiptController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:manager,staff'])
+Route::middleware(['auth', 'role:manager,staff', 'org.active'])
     ->prefix('manage')
     ->name('manage.')
     ->group(function (): void {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
+        Route::get('/langganan', [SubscriptionController::class, 'index'])->name('subscription.index');
+        Route::post('/langganan/pilih', [SubscriptionController::class, 'requestPlan'])->name('subscription.request');
 
         Route::get('/properti', [PropertyController::class, 'index'])->name('properties.index');
         Route::get('/properti/baru', [PropertyController::class, 'create'])->name('properties.create');

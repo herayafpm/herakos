@@ -55,8 +55,12 @@ class AccessService
     ): void {
         $propertyId = $property instanceof Property ? $property->id : $property;
         $userId = $user?->id ?? (auth()->check() ? auth()->id() : null);
+        $actor = $user ?? (auth()->check() ? auth()->user() : null);
+        $organizationId = $propertyId ? Property::query()->whereKey($propertyId)->value('organization_id') : null;
+        $organizationId ??= $actor?->organization_id;
 
         DB::table('activity_logs')->insert([
+            'organization_id' => $organizationId,
             'user_id' => $userId,
             'property_id' => $propertyId,
             'action' => $action,

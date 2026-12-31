@@ -29,6 +29,7 @@ class StaffController extends Controller
         abort_unless($request->user()->isManager(), 403);
 
         $staff = User::query()
+            ->where('organization_id', $request->user()->organization_id)
             ->where('role', User::ROLE_STAFF)
             ->with(['propertyAssignments.property', 'invitations' => fn ($query) => $query->latest()])
             ->orderBy('name')
@@ -57,7 +58,7 @@ class StaffController extends Controller
                     'accepted_at' => $invite->accepted_at?->format('Y-m-d H:i'),
                 ] : null,
             ])->all(),
-            'properties' => Property::query()->orderBy('name')->get(['id', 'name', 'city'])->map(fn (Property $p): array => [
+            'properties' => Property::query()->where('organization_id', $request->user()->organization_id)->orderBy('name')->get(['id', 'name', 'city'])->map(fn (Property $p): array => [
                 'id' => $p->id,
                 'name' => $p->name,
                 'city' => $p->city,
@@ -77,10 +78,11 @@ class StaffController extends Controller
         abort_unless($request->user()->isManager(), 403);
 
         $validated = $this->validateStaff($request);
-        $this->assertAssignments($validated['assignments'] ?? []);
+        $this->assertAssignments($validated['assignments'] ?? [], $request->user());
 
         $user = DB::transaction(function () use ($validated, $request): User {
             $user = User::create([
+                'organization_id' => $request->user()->organization_id,
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'phone' => $validated['phone'] ?? null,
@@ -113,10 +115,10 @@ class StaffController extends Controller
     public function update(Request $request, User $staff): RedirectResponse
     {
         abort_unless($request->user()->isManager(), 403);
-        abort_unless($staff->isStaff(), 404);
+        abort_unless($staff->isStaff() && (int) $staff->organization_id === (int) $request->user()->organization_id, 404);
 
         $validated = $this->validateStaff($request, $staff);
-        $this->assertAssignments($validated['assignments'] ?? []);
+        $this->assertAssignments($validated['assignments'] ?? [], $request->user());
 
         DB::transaction(function () use ($staff, $validated, $request): void {
             $staff->update([
@@ -147,7 +149,7 @@ class StaffController extends Controller
     public function destroy(Request $request, User $staff): RedirectResponse
     {
         abort_unless($request->user()->isManager(), 403);
-        abort_unless($staff->isStaff(), 404);
+        abort_unless($staff->isStaff() && (int) $staff->organization_id === (int) $request->user()->organization_id, 404);
 
         $name = $staff->name;
         $email = $staff->email;
@@ -161,7 +163,7 @@ class StaffController extends Controller
     public function resend(Request $request, User $staff): RedirectResponse
     {
         abort_unless($request->user()->isManager(), 403);
-        abort_unless($staff->isStaff(), 404);
+        abort_unless($staff->isStaff() && (int) $staff->organization_id === (int) $request->user()->organization_id, 404);
 
         if ($staff->is_active) {
             return back()->with('error', 'Akun staf ini sudah aktif.');
@@ -203,10 +205,18 @@ class StaffController extends Controller
     /**
      * @param  list<array<string, mixed>>  $assignments
      */
-    private function assertAssignments(array $assignments): void
+    private function assertAssignments(array $assignments, User $owner): void
     {
         if ($assignments === []) {
             throw ValidationException::withMessages(['assignments' => 'Pilih minimal satu properti untuk staf ini.']);
+        }
+
+        $allowed = $owner->accessiblePropertyIds();
+
+        foreach ($assignments as $assignment) {
+            if (! in_array((int) $assignment['property_id'], $allowed, true)) {
+                throw ValidationException::withMessages(['assignments' => 'Properti yang dipilih tidak tersedia untuk organisasi Anda.']);
+            }
         }
     }
 

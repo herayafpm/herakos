@@ -333,6 +333,15 @@ class ImportService
     {
         $property = $this->resolveProperty($data['properti'] ?? '', $properties);
         $name = trim($data['nama_unit'] ?? '');
+        $organization = $property->organization;
+
+        if ($organization && $organization->properties()->count() > 0) {
+            $unitCount = Unit::query()->whereIn('property_id', $organization->properties()->pluck('id'))->count();
+
+            if ($unitCount >= $organization->maxUnits()) {
+                throw ValidationException::withMessages(['nama_unit' => "Batas paket {$organization->planLabel()} tercapai ({$organization->maxUnits()} unit)."]);
+            }
+        }
 
         if ($name === '' || mb_strlen($name) > 120) {
             throw ValidationException::withMessages(['nama_unit' => 'Nama unit wajib diisi (maks. 120 karakter).']);

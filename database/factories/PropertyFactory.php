@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Organization;
 use App\Models\Property;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -19,6 +20,7 @@ class PropertyFactory extends Factory
         $name = fake()->unique()->numerify('Kos Contoh ###');
 
         return [
+            'organization_id' => Organization::query()->orderBy('id')->value('id'),
             'name' => $name,
             'slug' => Str::slug($name).'-'.Str::lower(Str::random(5)),
             'type' => 'kos',

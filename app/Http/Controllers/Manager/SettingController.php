@@ -23,6 +23,7 @@ class SettingController extends Controller
         $settings = Setting::allValues();
 
         $properties = Property::query()
+            ->where('organization_id', $request->user()->organization_id)
             ->with('bankAccounts')
             ->orderBy('name')
             ->get()
@@ -51,29 +52,13 @@ class SettingController extends Controller
                 'footer_note' => $settings['footer_note'] ?? '',
             ],
             'properties' => $properties,
+            'canEditSite' => false,
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->isManager(), 403);
-
-        $validated = $request->validate([
-            'site_name' => ['required', 'string', 'max:100'],
-            'site_tagline' => ['nullable', 'string', 'max:160'],
-            'site_description' => ['nullable', 'string', 'max:500'],
-            'owner_whatsapp' => ['nullable', 'string', 'max:30'],
-            'site_address' => ['nullable', 'string', 'max:255'],
-            'footer_note' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        foreach ($validated as $key => $value) {
-            Setting::set($key, $value !== null ? trim((string) $value) : null);
-        }
-
-        $this->access->logActivity('settings.updated', 'Pengaturan situs diperbarui.', null, null, ['site_name' => $validated['site_name']]);
-
-        return back()->with('success', 'Pengaturan situs berhasil disimpan.');
+        abort(403, 'Pengaturan identitas situs dikelola oleh admin platform.');
     }
 
     public function storeBankAccount(Request $request): RedirectResponse
@@ -81,6 +66,11 @@ class SettingController extends Controller
         abort_unless($request->user()->isManager(), 403);
 
         $validated = $this->validateBank($request);
+
+        if (! $request->user()->canAccessProperty((int) $validated['property_id'])) {
+            abort(403, 'Properti tidak tersedia untuk organisasi Anda.');
+        }
+
         $account = BankAccount::create($this->bankData($request, $validated));
 
         $this->access->logActivity(
@@ -97,7 +87,16 @@ class SettingController extends Controller
     {
         abort_unless($request->user()->isManager(), 403);
 
+        if (! $request->user()->canAccessProperty($bankAccount->property_id)) {
+            abort(404);
+        }
+
         $validated = $this->validateBank($request);
+
+        if (! $request->user()->canAccessProperty((int) $validated['property_id'])) {
+            abort(403, 'Properti tidak tersedia untuk organisasi Anda.');
+        }
+
         $bankAccount->update($this->bankData($request, $validated));
 
         $this->access->logActivity(
@@ -113,6 +112,10 @@ class SettingController extends Controller
     public function destroyBankAccount(Request $request, BankAccount $bankAccount): RedirectResponse
     {
         abort_unless($request->user()->isManager(), 403);
+
+        if (! $request->user()->canAccessProperty($bankAccount->property_id)) {
+            abort(404);
+        }
 
         $label = "{$bankAccount->bank_name} {$bankAccount->account_number}";
         $propertyId = $bankAccount->property_id;

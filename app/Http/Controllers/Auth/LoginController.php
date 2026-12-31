@@ -20,7 +20,7 @@ class LoginController extends Controller
     public function show(Request $request): Response|RedirectResponse
     {
         if ($request->user()) {
-            return redirect()->route($request->user()->isTenant() ? 'portal.dashboard' : 'manage.dashboard');
+            return redirect()->route($this->targetFor($request->user()));
         }
 
         // Kembali ke halaman masuk membatalkan proses verifikasi dua langkah yang tertunda.
@@ -131,6 +131,10 @@ class LoginController extends Controller
 
     private function targetFor(User $user): string
     {
+        if ($user->isPlatformAdmin()) {
+            return route('platform.index', absolute: false);
+        }
+
         return $user->isTenant() ? route('portal.dashboard', absolute: false) : route('manage.dashboard', absolute: false);
     }
 

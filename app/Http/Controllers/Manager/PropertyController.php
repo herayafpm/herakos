@@ -89,8 +89,17 @@ class PropertyController extends Controller
         abort_unless($request->user()->isManager(), 403);
 
         $validated = $this->validateProperty($request);
+        $user = $request->user();
+        $organization = $user->organization;
+
+        if ($organization && $organization->properties()->count() >= $organization->maxProperties()) {
+            throw ValidationException::withMessages([
+                'name' => "Batas paket {$organization->planLabel()} tercapai ({$organization->maxProperties()} properti). Perbarui paket di menu Langganan.",
+            ]);
+        }
 
         $data = $this->extractData($request, $validated);
+        $data['organization_id'] = $user->organization_id;
         $data['slug'] = $this->uniqueSlug($validated['name']);
 
         if ($request->hasFile('cover')) {
@@ -189,6 +198,7 @@ class PropertyController extends Controller
     public function destroy(Request $request, Property $property): RedirectResponse
     {
         abort_unless($request->user()->isManager(), 403);
+        abort_unless((int) $property->organization_id === (int) $request->user()->organization_id, 404);
 
         if ($property->tenancies()->where('status', Tenancy::STATUS_ACTIVE)->exists()) {
             return back()->with('error', 'Properti tidak dapat dihapus karena masih memiliki kontrak aktif.');

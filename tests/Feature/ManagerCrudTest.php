@@ -253,8 +253,10 @@ class ManagerCrudTest extends TestCase
         $owner = $this->owner();
         $property = Property::query()->where('slug', 'kos-melati-jaya')->firstOrFail();
 
-        $this->actingAs($owner)
-            ->put('/manage/pengaturan', [
+        $platform = User::query()->where('email', 'platform@herakos.test')->firstOrFail();
+
+        $this->actingAs($platform)
+            ->put('/platform/pengaturan', [
                 'site_name' => 'Herakos Baru',
                 'site_tagline' => 'Tagline baru',
                 'site_description' => 'Deskripsi baru situs.',
@@ -267,6 +269,11 @@ class ManagerCrudTest extends TestCase
 
         $this->assertSame('Herakos Baru', Setting::get('site_name'));
         $this->assertSame('Catatan footer baru.', Setting::get('footer_note'));
+
+        // Pengaturan identitas situs platform tidak dapat diubah dari menu pengelola organisasi.
+        $this->actingAs($owner)
+            ->put('/manage/pengaturan', ['site_name' => 'Tidak Boleh'])
+            ->assertForbidden();
 
         $this->actingAs($owner)
             ->post('/manage/pengaturan/rekening', [

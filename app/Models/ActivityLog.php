@@ -11,6 +11,7 @@ class ActivityLog extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'organization_id',
         'user_id',
         'property_id',
         'action',
@@ -39,5 +40,10 @@ class ActivityLog extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
     }
 }

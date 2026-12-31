@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\Public\ArticleController;
 use App\Http\Controllers\Public\BookingController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\InquiryController;
 use App\Http\Controllers\Public\LegalController;
+use App\Http\Controllers\Public\PricingController;
 use App\Http\Controllers\Public\PropertyController;
+use App\Models\Article;
 use App\Models\Property;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +18,10 @@ Route::get('/properti/{property:slug}', [PropertyController::class, 'show'])->na
 
 Route::get('/kebijakan-privasi', [LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('/syarat-ketentuan', [LegalController::class, 'terms'])->name('legal.terms');
+
+Route::get('/harga', [PricingController::class, 'index'])->name('public.pricing');
+Route::get('/artikel', [ArticleController::class, 'index'])->name('public.articles.index');
+Route::get('/artikel/{slug}', [ArticleController::class, 'show'])->name('public.articles.show');
 
 Route::post('/tanya', [InquiryController::class, 'store'])
     ->middleware('throttle:10,1')
@@ -46,6 +53,10 @@ Route::get('/sitemap.xml', function () {
     $urls = [
         ['loc' => route('home'), 'changefreq' => 'daily', 'priority' => '1.0'],
         ['loc' => route('public.properties.index'), 'changefreq' => 'daily', 'priority' => '0.9'],
+        ['loc' => route('public.pricing'), 'changefreq' => 'monthly', 'priority' => '0.7'],
+        ['loc' => route('public.articles.index'), 'changefreq' => 'daily', 'priority' => '0.9'],
+        ['loc' => route('legal.privacy'), 'changefreq' => 'yearly', 'priority' => '0.3'],
+        ['loc' => route('legal.terms'), 'changefreq' => 'yearly', 'priority' => '0.3'],
     ];
 
     foreach (Property::query()->published()->orderBy('id')->get(['slug', 'updated_at']) as $property) {
@@ -54,6 +65,15 @@ Route::get('/sitemap.xml', function () {
             'lastmod' => $property->updated_at?->toAtomString(),
             'changefreq' => 'weekly',
             'priority' => '0.8',
+        ];
+    }
+
+    foreach (Article::query()->published()->orderByDesc('published_at')->get(['slug', 'updated_at', 'published_at']) as $article) {
+        $urls[] = [
+            'loc' => route('public.articles.show', $article->slug),
+            'lastmod' => ($article->updated_at ?? $article->published_at)?->toAtomString(),
+            'changefreq' => 'monthly',
+            'priority' => '0.7',
         ];
     }
 

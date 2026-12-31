@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureOrganizationActive;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -17,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('web')->group(base_path('routes/auth.php'));
             Route::middleware('web')->group(base_path('routes/manager.php'));
             Route::middleware('web')->group(base_path('routes/tenant.php'));
+            Route::middleware('web')->group(base_path('routes/platform.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -26,13 +29,23 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => EnsureRole::class,
+            'org.active' => EnsureOrganizationActive::class,
+            'platform' => EnsurePlatformAdmin::class,
         ]);
 
         $middleware->redirectGuestsTo(fn (Request $request) => route('login'));
 
-        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->isTenant()
-            ? route('portal.dashboard')
-            : route('manage.dashboard'));
+        $middleware->redirectUsersTo(function (Request $request) {
+            $user = $request->user();
+
+            if ($user?->isPlatformAdmin()) {
+                return route('platform.index');
+            }
+
+            return $user?->isTenant()
+                ? route('portal.dashboard')
+                : route('manage.dashboard');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

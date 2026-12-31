@@ -9,7 +9,7 @@
     <meta name="robots" content="{{ $robots ?? 'index,follow' }}">
     <link rel="canonical" href="{{ url()->current() }}">
 
-    <meta property="og:type" content="website">
+    <meta property="og:type" content="{{ $ogType ?? 'website' }}">
     <meta property="og:site_name" content="{{ site_setting('site_name', config('app.name')) }}">
     <meta property="og:title" content="{{ $metaTitle ?? site_setting('site_name', config('app.name')) }}">
     <meta property="og:description" content="{{ $metaDescription ?? site_setting('site_description') }}">
@@ -43,6 +43,8 @@
             <nav class="hidden items-center gap-1 md:flex">
                 <a href="{{ route('home') }}" class="rounded-lg px-3.5 py-2 text-sm font-medium {{ request()->routeIs('home') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">Beranda</a>
                 <a href="{{ route('public.properties.index') }}" class="rounded-lg px-3.5 py-2 text-sm font-medium {{ request()->routeIs('public.properties.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">Cari Properti</a>
+                <a href="{{ route('public.articles.index') }}" class="rounded-lg px-3.5 py-2 text-sm font-medium {{ request()->routeIs('public.articles.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">Artikel</a>
+                <a href="{{ route('public.pricing') }}" class="rounded-lg px-3.5 py-2 text-sm font-medium {{ request()->routeIs('public.pricing') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">Harga</a>
                 @php($navWa = wa_link(site_setting('owner_whatsapp'), 'Halo, saya ingin bertanya tentang kos/kontrakan yang tersedia.'))
                 @if ($navWa)
                     <a href="{{ $navWa }}" target="_blank" rel="noopener" class="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">Hubungi Kami</a>
@@ -80,6 +82,8 @@
             <nav class="space-y-1">
                 <a href="{{ route('home') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Beranda</a>
                 <a href="{{ route('public.properties.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cari Properti</a>
+                <a href="{{ route('public.articles.index') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Artikel</a>
+                <a href="{{ route('public.pricing') }}" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Harga</a>
                 @if ($navWa ?? false)
                     <a href="{{ $navWa }}" target="_blank" rel="noopener" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hubungi Kami (WhatsApp)</a>
                 @endif
@@ -135,6 +139,9 @@
                 <ul class="mt-3 space-y-2 text-sm text-slate-600">
                     <li><a href="{{ route('home') }}" class="hover:text-emerald-700">Beranda</a></li>
                     <li><a href="{{ route('public.properties.index') }}" class="hover:text-emerald-700">Cari Properti</a></li>
+                    <li><a href="{{ route('public.articles.index') }}" class="hover:text-emerald-700">Artikel &amp; Panduan</a></li>
+                    <li><a href="{{ route('public.pricing') }}" class="hover:text-emerald-700">Harga &amp; Paket</a></li>
+                    <li><a href="{{ route('register') }}" class="hover:text-emerald-700">Daftar Bisnis Kos</a></li>
                     <li><a href="{{ route('login') }}" class="hover:text-emerald-700">Masuk Pengelola / Penghuni</a></li>
                     <li><a href="{{ route('legal.privacy') }}" class="hover:text-emerald-700">Kebijakan Privasi</a></li>
                     <li><a href="{{ route('legal.terms') }}" class="hover:text-emerald-700">Syarat &amp; Ketentuan</a></li>

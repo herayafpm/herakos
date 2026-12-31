@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Permissions;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -21,6 +22,8 @@ class User extends Authenticatable
     public const ROLE_STAFF = 'staff';
 
     public const ROLE_TENANT = 'tenant';
+
+    public const ROLE_PLATFORM = 'platform';
 
     /**
      * Kategori notifikasi push yang dapat diatur pengguna.
@@ -40,6 +43,8 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        'organization_id',
+        'is_platform_admin',
         'name',
         'email',
         'password',
@@ -73,6 +78,7 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => 'datetime',
             'two_factor_last_step' => 'integer',
             'is_active' => 'boolean',
+            'is_platform_admin' => 'boolean',
         ];
     }
 
@@ -99,6 +105,16 @@ class User extends Authenticatable
     public function pushSubscriptions(): HasMany
     {
         return $this->hasMany(PushSubscription::class);
+    }
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    public function isPlatformAdmin(): bool
+    {
+        return $this->is_platform_admin || $this->role === self::ROLE_PLATFORM;
     }
 
     public function canUseTwoFactor(): bool
@@ -155,6 +171,10 @@ class User extends Authenticatable
 
     public function roleLabel(): string
     {
+        if ($this->isPlatformAdmin()) {
+            return 'Admin Platform';
+        }
+
         return match ($this->role) {
             self::ROLE_MANAGER => 'Manager',
             self::ROLE_STAFF => 'Staf',
@@ -169,7 +189,11 @@ class User extends Authenticatable
     public function accessiblePropertyIds(): array
     {
         if ($this->isManager()) {
-            return Property::query()->pluck('id')->map(fn ($id): int => (int) $id)->all();
+            return Property::query()
+                ->when($this->organization_id !== null, fn ($query) => $query->where('organization_id', $this->organization_id))
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
         }
 
         if (! $this->isStaff() || ! $this->is_active) {
@@ -190,7 +214,13 @@ class User extends Authenticatable
         $propertyId = $property instanceof Property ? $property->id : $property;
 
         if ($this->isManager()) {
-            return true;
+            if ($this->organization_id === null) {
+                return true;
+            }
+
+            $organizationId = Property::query()->whereKey($propertyId)->value('organization_id');
+
+            return (int) $organizationId === (int) $this->organization_id;
         }
 
         return in_array($propertyId, $this->accessiblePropertyIds(), true);
@@ -235,7 +265,7 @@ class User extends Authenticatable
     public function hasPermissionOn(Property|int $property, string $permission): bool
     {
         if ($this->isManager()) {
-            return true;
+            return $this->canAccessProperty($property);
         }
 
         return in_array($permission, $this->permissionsFor($property), true);

@@ -18,7 +18,8 @@ class ActivityLogController extends Controller
     {
         abort_unless($request->user()->isManager(), 403);
 
-        $query = ActivityLog::query()->with(['user', 'property']);
+        $organizationId = $request->user()->organization_id;
+        $query = ActivityLog::query()->with(['user', 'property'])->where('organization_id', $organizationId);
 
         $userId = $request->integer('user_id');
         $propertyId = $request->integer('property_id');
@@ -76,6 +77,7 @@ class ActivityLogController extends Controller
                 'ip_address' => $log->ip_address,
             ])->toArray(),
             'users' => User::query()
+                ->where('organization_id', $organizationId)
                 ->orderBy('name')
                 ->get(['id', 'name', 'email', 'role'])
                 ->map(fn (User $user): array => [
@@ -84,11 +86,11 @@ class ActivityLogController extends Controller
                     'email' => $user->email,
                     'role_label' => $user->roleLabel(),
                 ])->all(),
-            'properties' => Property::query()->orderBy('name')->get(['id', 'name'])->map(fn (Property $property): array => [
+            'properties' => Property::query()->where('organization_id', $organizationId)->orderBy('name')->get(['id', 'name'])->map(fn (Property $property): array => [
                 'id' => $property->id,
                 'name' => $property->name,
             ])->all(),
-            'actions' => ActivityLog::query()->distinct()->orderBy('action')->pluck('action')->all(),
+            'actions' => ActivityLog::query()->where('organization_id', $organizationId)->distinct()->orderBy('action')->pluck('action')->all(),
             'filters' => [
                 'user_id' => $userId ?: null,
                 'property_id' => $propertyId ?: null,

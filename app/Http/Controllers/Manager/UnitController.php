@@ -13,6 +13,7 @@ use App\Support\Permissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -98,6 +99,18 @@ class UnitController extends Controller
         $propertyId = (int) $request->input('property_id');
 
         $this->access->authorize($request->user(), $propertyId, Permissions::UNITS_MANAGE);
+
+        $organization = $request->user()->organization;
+
+        if ($organization && $organization->properties()->whereKey($propertyId)->exists()) {
+            $unitCount = Unit::query()->whereIn('property_id', $organization->properties()->pluck('id'))->count();
+
+            if ($unitCount >= $organization->maxUnits()) {
+                throw ValidationException::withMessages([
+                    'name' => "Batas paket {$organization->planLabel()} tercapai ({$organization->maxUnits()} unit). Perbarui paket di menu Langganan.",
+                ]);
+            }
+        }
 
         $validated = $this->validateUnit($request);
         $unit = Unit::create($this->extractData($validated));

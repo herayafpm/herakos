@@ -20,6 +20,7 @@ class BankMutation extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'organization_id',
         'property_id',
         'mutation_date',
         'amount',
@@ -46,6 +47,11 @@ class BankMutation extends Model
             'amount' => 'decimal:2',
             'matched_at' => 'datetime',
         ];
+    }
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
     }
 
     public function property(): BelongsTo

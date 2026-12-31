@@ -746,6 +746,7 @@ export function ManageLayout({ children }: { children: ReactNode }) {
                 { label: 'Staf', href: '/manage/staf', icon: UserCog, visible: access.is_manager },
                 { label: 'Impor Data', href: '/manage/impor', icon: Upload, visible: access.is_manager },
                 { label: 'Log Aktivitas', href: '/manage/log-aktivitas', icon: History, visible: access.is_manager },
+                { label: 'Langganan', href: '/manage/langganan', icon: CreditCard, visible: access.is_manager },
                 { label: 'QRIS', href: '/manage/qris', icon: QrCode, visible: access.is_manager },
                 { label: 'Pengaturan', href: '/manage/pengaturan', icon: Settings, visible: access.is_manager },
             ],
@@ -813,6 +814,25 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     );
 }
 
+export function PlatformLayout({ children }: { children: ReactNode }) {
+    const groups: NavGroup[] = [
+        {
+            title: 'Admin Platform',
+            items: [
+                { label: 'Organisasi', href: '/platform', icon: Building2, visible: true, exact: true },
+                { label: 'Artikel SEO', href: '/platform/artikel', icon: FileText, visible: true },
+                { label: 'Pengaturan Situs', href: '/platform/pengaturan', icon: Settings, visible: true },
+            ],
+        },
+    ];
+
+    return (
+        <AppShell groups={groups} tone="manager">
+            {children}
+        </AppShell>
+    );
+}
+
 export function RoleLayout({ children }: { children: ReactNode }) {
     const { access } = useShared();
 
@@ -826,5 +846,7 @@ export const manageLayout = (page: ReactNode) => <ManageLayout>{page}</ManageLay
 export const portalLayout = (page: ReactNode) => <PortalLayout>{page}</PortalLayout>;
 
 export const authLayout = (page: ReactNode) => <AuthLayout>{page}</AuthLayout>;
+
+export const platformLayout = (page: ReactNode) => <PlatformLayout>{page}</PlatformLayout>;
 
 export const roleLayout = (page: ReactNode) => <RoleLayout>{page}</RoleLayout>;
