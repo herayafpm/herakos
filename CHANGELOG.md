@@ -4,6 +4,25 @@ Semua perubahan penting pada Herakos dicatat di berkas ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek ini menggunakan [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.5.0] - 2026-12-31
+
+Rilis yang menambahkan rencana cicilan tagihan, rekonsiliasi mutasi bank/QRIS, dan manajemen perangkat/sesi login.
+
+### Ditambahkan
+
+- **Rencana cicilan tagihan**: migrasi `2026_12_30_000021_create_invoice_installments_table` (tabel `invoice_installments` + `payments.installment_id`), model `InvoiceInstallment`, `InstallmentService` (buat rencana 2–12 cicilan bulanan dari sisa tagihan dengan pembagian tepat di cicilan terakhir; hapus rencana hanya bila belum ada pembayaran pending/terverifikasi), route `POST/DELETE /manage/tagihan/{invoice}/cicilan`, kartu **Rencana cicilan** + modal di detail tagihan pengelola, tabel cicilan + pemilihan cicilan di portal (`?cicilan={id}`), QRIS/transfer mengikuti sisa cicilan terpilih, pembayaran manual dialokasikan ke cicilan, riwayat pembayaran menampilkan **Cicilan ke-N**, notifikasi & audit log. Denda keterlambatan otomatis (`LateFeeService`) ditambahkan ke cicilan terakhir yang belum lunas. Test `InstallmentTest` (9 test).
+- **Rekonsiliasi mutasi bank & QRIS**: migrasi `2026_12_30_000022_create_bank_mutations_table`, model `BankMutation`, `ReconciliationService`, halaman `/manage/rekonsiliasi` (menu **Rekonsiliasi**; owner atau staf dengan izin keuangan) dengan impor CSV/TXT/XLSX (template CSV & XLSX, kolom wajib `tanggal` & `nominal`, deteksi duplikat), pencocokan otomatis ke tagihan/cicilan dengan sisa yang sama persis: memverifikasi bukti pending yang cocok atau membuat pembayaran terverifikasi + notifikasi + audit log; skor kecocokan dari nomor tagihan/nama penghuni/unit/"cicilan ke-N" di keterangan; kandidat ambigu dibiarkan **Belum cocok** dengan saran tagihan; tombol **Cocokkan otomatis** per mutasi, **Cocokkan semua otomatis**, dan **Abaikan**. Test `ReconciliationTest` (6 test).
+- **Perangkat & sesi login**: `SessionManagementService` + kartu **Perangkat & sesi login** di **Profil** (label browser/platform, IP, terakhir aktif, penanda **Sesi ini**), pengeluaran sesi perangkat lain satu per satu (`DELETE /profil/sesi/{device}`) atau semua sekaligus (`DELETE /profil/sesi`) tanpa pernah mengirim ID sesi mentah ke frontend (HMAC-SHA256), sesi saat ini & sesi pengguna lain dilindungi, dan perubahan kata sandi otomatis mengeluarkan semua sesi lain. Aktif pada `SESSION_DRIVER=database`. Test `SessionManagementTest` (5 test).
+- **Data demo**: rencana cicilan 3x untuk tagihan bulan berjalan Budi Santoso dan dua mutasi bank contoh (satu dapat dicocokkan otomatis, satu ambigu dengan beberapa saran) di seeder.
+- **Screenshot** (total 47 berkas): `43-manage-cicilan`, `44-manage-rekonsiliasi`, `45-profil-sesi`, serta pembaruan `20-portal-tagihan-bayar`.
+- **E2E** memeriksa halaman rekonsiliasi, kartu sesi di Profil, dan tabel rencana cicilan di portal tagihan.
+
+### Diubah
+
+- Total test menjadi **184 test PHPUnit (2.113 assertion)**; E2E Playwright tetap 9 skenario.
+- `PaymentService::submitInvoicePayment()`/`recordManualInvoicePayment()` menerima `installment_id`; `PaymentService::notifyInvoiceVerified()` kini publik agar dapat dipakai rekonsiliasi; `Portal\InvoiceController@show` menyertakan `installments`, `selected_installment_id`, `pay_amount`, `total_remaining`.
+- README, `docs/FITUR.md`, `docs/PANDUAN_PENGGUNAAN.md`, dan `docs/DEPLOY_CPANEL.md` diperbarui untuk cicilan, rekonsiliasi, sesi login, dan migrasi baru.
+
 ## [1.4.0] - 2026-12-30
 
 Rilis yang menambahkan impor data awal dari CSV/XLSX (Unit, Penghuni, Kontrak) dan verifikasi dua langkah (2FA) untuk akun owner.

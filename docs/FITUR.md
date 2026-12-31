@@ -116,7 +116,14 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
 - Setiap pembayaran berstatus `verified` dapat diunduh kuitansinya sebagai PDF (Dompdf) melalui `GET /manage/pembayaran/{payment}/kuitansi` (owner/staf dengan akses properti) atau `GET /portal/pembayaran/{payment}/kuitansi` (penghuni pemilik tagihan). Pembayaran `pending`/`ditolak` → 404.
 - Nomor kuitansi `KW-YYYYMMDD-#####`, memuat nama pembayar, properti & unit, nomor tagihan/booking, periode, metode, tanggal bayar, verifikator, nominal, dan **terbilang rupiah** (`terbilang()`), serta keterangan sah tanpa tanda tangan basah. Tombol **Kuitansi** tersedia di riwayat pembayaran (detail tagihan manager, detail tagihan portal, dan riwayat pembayaran portal).
 
-> Tangkapan layar: [`12-pembayaran.jpg`](screenshots/12-pembayaran.jpg), [`11-detail-tagihan.jpg`](screenshots/11-detail-tagihan.jpg), [`15-qris.jpg`](screenshots/15-qris.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg).
+### 4.6 Rencana cicilan tagihan
+- Owner/staf berizin `invoices.manage` dapat membuat rencana cicilan dari detail tagihan (**Buat rencana cicilan**): pilih jumlah **2–12 cicilan** dan **tanggal jatuh tempo cicilan pertama** (cicilan berikutnya jatuh tempo setiap bulan). Dasar pembagian adalah **sisa tagihan** saat rencana dibuat; cicilan pertama s.d. ke-(n-1) bernilai sama dan cicilan terakhir menampung selisih pembulatan sehingga totalnya tepat. Tagihan yang dibatalkan/lunas atau sudah memiliki rencana ditolak.
+- Tabel `invoice_installments` (`invoice_id`, `installment_no`, `amount`, `due_date`); `payments.installment_id` menandai pembayaran milik cicilan tertentu. Status cicilan diturunkan dari pembayaran terverifikasi: **Belum bayar**, **Sebagian**, **Terlambat** (lewat jatuh tempo dan masih bersisa), atau **Lunas**.
+- **Portal penghuni**: halaman tagihan menampilkan tabel **Rencana cicilan** dengan tombol **Bayar** per cicilan (`/portal/tagihan/{invoice}?cicilan={installment}`). Cicilan terpilih disorot; nominal QRIS dinamis dan instruksi transfer mengikuti **sisa cicilan terpilih**; form mengirim `installment_id`. Satu cicilan hanya boleh memiliki satu pembayaran pending; cicilan lain tetap dapat dibayar. Tanpa `installment_id` pada tagihan bercicilan → error validasi.
+- **Pengelola**: detail tagihan menampilkan status tiap cicilan; modal **Catat pembayaran** meminta pilihan cicilan (default cicilan belum lunas pertama) dan nominal dibatasi sisa cicilan terpilih. Riwayat pembayaran menampilkan **Cicilan ke-N**.
+- **Hapus rencana** (`DELETE /manage/tagihan/{invoice}/cicilan`) hanya diizinkan bila belum ada pembayaran `pending`/`verified` yang terikat cicilan (pembayaran ditolak dilepas tautannya). Pembuatan/penghapusan rencana dicatat di audit log dan penghuni diberi notifikasi saat rencana dibuat. Denda keterlambatan otomatis (`LateFeeService`) ditambahkan ke cicilan terakhir yang belum lunas agar total cicilan tetap sama dengan total tagihan.
+
+> Tangkapan layar: [`12-pembayaran.jpg`](screenshots/12-pembayaran.jpg), [`11-detail-tagihan.jpg`](screenshots/11-detail-tagihan.jpg), [`15-qris.jpg`](screenshots/15-qris.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg), [`43-manage-cicilan.jpg`](screenshots/43-manage-cicilan.jpg).
 
 ## 5. Properti & Unit
 
@@ -202,6 +209,16 @@ Semua laporan mengikuti prinsip **berbasis kas** dan dibatasi pada properti yang
 - Tombol **Cetak** tetap tersedia untuk mencetak halaman laporan dari browser.
 
 > Tangkapan layar: [`14-laporan.jpg`](screenshots/14-laporan.jpg).
+
+## 9A. Rekonsiliasi Mutasi Bank & QRIS
+
+- Halaman `/manage/rekonsiliasi` (menu **Rekonsiliasi**; owner atau staf dengan `payments.verify`/`payments.record`/`invoices.manage`) menampilkan ringkasan **Belum cocok / Tercocokkan / Diabaikan / Total**, form impor mutasi, template CSV & XLSX (`/manage/rekonsiliasi/template/{format}`), filter status & properti, serta daftar mutasi (maks. 200 terbaru) lengkap dengan saran tagihan.
+- **Impor** (`POST /manage/rekonsiliasi/impor`): CSV/TXT/XLSX via `SpreadsheetReader` (maks. 5 MB, 2.000 baris). Kolom wajib `tanggal`, `nominal`; opsional `keterangan`, `referensi`, `bank`, `metode`, `properti`. Nominal harus > 0 (mutasi masuk); `metode` `transfer`/`qris`/`tunai` (default transfer, otomatis QRIS bila keterangan/bank menyebut "QRIS"). `properti` kosong = boleh dicocokkan ke semua properti yang menjadi wewenang pengguna. Duplikat (hash tanggal+nominal+keterangan+referensi+properti) dan baris tidak valid dilewati serta dilaporkan per nomor baris.
+- **Cocok otomatis** (dijalankan setelah impor dan tombol **Cocokkan semua otomatis**): `ReconciliationService` mencari tagihan `unpaid`/`partial` (atau cicilan) pada properti yang relevan yang **sisanya sama persis** dengan nominal mutasi. Bila ada pembayaran `pending` dengan nominal yang sama, pembayaran itu yang diverifikasi. Bila tidak ada pembayaran pending, sistem membuat pembayaran `verified` (metode sesuai mutasi, `paid_at` = tanggal mutasi, catatan "Rekonsiliasi mutasi: ..."), menghitung ulang status tagihan, mencatat audit log `payment.reconciled`, dan mengirim notifikasi ke penghuni.
+- **Pemilihan kandidat**: skor diberikan bila keterangan/referensi/nama bank memuat nomor tagihan (+100), nama penghuni (+50), nama unit (+10), atau frasa "cicilan ke-N" (+30). Kandidat dengan skor tertinggi menang; bila dua kandidat atau lebih memiliki skor tertinggi yang sama, mutasi **tidak** dicocokkan (`unmatched`) dan catatan menjelaskan jumlah kandidat — pengguna dapat memperjelas keterangan atau mencatat pembayaran manual.
+- **Tindakan lain**: **Cocokkan otomatis** per mutasi (coba ulang setelah tagihan berubah) dan **Abaikan** (status `ignored`, tidak dicocokkan lagi; mutasi yang sudah tercocokkan tidak dapat diabaikan). Detail tagihan hasil pencocokan dapat dibuka dari daftar mutasi. Tabel: `bank_mutations`; model: `BankMutation`; service: `ReconciliationService`.
+
+> Tangkapan layar: [`44-manage-rekonsiliasi.jpg`](screenshots/44-manage-rekonsiliasi.jpg).
 
 ## 10. Portal Penghuni
 
@@ -297,7 +314,13 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
 - **Hasil impor**: ringkasan total/berhasil/dilewati + daftar maksimal 100 baris gagal (nomor baris & pesan). Audit log `data.imported` mencatat jenis, total, berhasil, dan dilewati. Impor **tidak** mengirim email/notifikasi atau undangan portal.
 - Service: `SpreadsheetReader` (pembaca CSV/XLSX) dan `ImportService` (validasi & penyimpanan); controller: `Manager\ImportController`.
 
-> Tangkapan layar: [`39-profil-2fa.jpg`](screenshots/39-profil-2fa.jpg), [`40-impor-data.jpg`](screenshots/40-impor-data.jpg), [`41-impor-hasil.jpg`](screenshots/41-impor-hasil.jpg), [`42-login-2fa.jpg`](screenshots/42-login-2fa.jpg).
+### 14.3 Perangkat & sesi login
+- Kartu **Perangkat & sesi login** di **Profil** menampilkan sesi aktif pengguna dari tabel `sessions` (hanya baris dengan `user_id` pengguna dan `last_activity` dalam batas `SESSION_LIFETIME`): label perangkat (mis. "Chrome di Windows", "Safari di iOS"), IP, waktu terakhir aktif, cuplikan User-Agent, dan penanda **Sesi ini**. Sesi saat ini selalu tampil meski baris database belum terbentuk.
+- **Keamanan ID**: frontend tidak pernah menerima ID sesi mentah; setiap sesi diwakili `hash_hmac('sha256', session_id, APP_KEY)`. Pengguna dapat mengeluarkan sesi perangkat lain (`DELETE /profil/sesi/{device}`) atau semua perangkat lain sekaligus (`DELETE /profil/sesi`); sesi saat ini ditolak dengan pesan, dan pengguna tidak dapat mengeluarkan sesi milik pengguna lain.
+- **Ganti kata sandi** di Profil otomatis mengeluarkan semua sesi perangkat lain dan menyebutkan jumlahnya di pesan sukses.
+- Fitur aktif hanya bila `SESSION_DRIVER=database` (default proyek); pada driver lain kartu menampilkan informasi bahwa manajemen sesi memerlukan driver database dan endpoint pengeluaran mengembalikan 404. Service: `SessionManagementService`.
+
+> Tangkapan layar: [`39-profil-2fa.jpg`](screenshots/39-profil-2fa.jpg), [`40-impor-data.jpg`](screenshots/40-impor-data.jpg), [`41-impor-hasil.jpg`](screenshots/41-impor-hasil.jpg), [`42-login-2fa.jpg`](screenshots/42-login-2fa.jpg), [`45-profil-sesi.jpg`](screenshots/45-profil-sesi.jpg).
 
 ## 15. Notifikasi, Browser & Scheduler
 
@@ -409,9 +432,9 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
 - Kompatibilitas QRIS dinamis bergantung pada penerbit/dompet — wajib diuji scan nyata sebelum dipakai produksi.
 
-**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, Dependabot & CodeQL, manajemen deposit & refund check-out, denda keterlambatan otomatis, tiket maintenance dari portal, broadcast pengumuman per properti, impor data awal CSV/XLSX, serta verifikasi dua langkah (2FA) owner.
+**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, Dependabot & CodeQL, manajemen deposit & refund check-out, denda keterlambatan otomatis, tiket maintenance dari portal, broadcast pengumuman per properti, impor data awal CSV/XLSX, verifikasi dua langkah (2FA) owner, rencana cicilan tagihan, rekonsiliasi mutasi bank/QRIS, serta manajemen sesi/perangkat login.
 
-**Belum tercakup (kandidat pengembangan berikutnya):** rekonsiliasi mutasi rekening/QRIS otomatis, cicilan pembayaran, manajemen sesi/perangkat login, multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
+**Belum tercakup (kandidat pengembangan berikutnya):** integrasi API bank/QRIS resmi (rekonsiliasi saat ini berbasis impor mutasi), multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
 
 **Ide pengembangan lanjutan:**
 - Preferensi notifikasi per pengguna (kategori mana yang dikirim push) dan penjadwalan jam tenang.

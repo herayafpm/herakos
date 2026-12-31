@@ -97,6 +97,16 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
 
 > Kehilangan ponsel dan kode pemulihan? Minta bantuan pemilik server untuk mereset kolom 2FA pengguna di database, atau siapkan lebih dari satu kode pemulihan di tempat aman. Verifikasi dua langkah saat ini hanya tersedia untuk akun owner (`role = manager`).
 
+### 2.5 Mengelola perangkat & sesi login
+
+![Kartu perangkat dan sesi login di Profil](screenshots/45-profil-sesi.jpg)
+
+1. Buka **Profil** → gulir ke kartu **Perangkat & sesi login**.
+2. Setiap sesi menampilkan perangkat/browser (mis. *Chrome di Windows*), alamat IP, waktu terakhir aktif, dan penanda **Sesi ini** untuk perangkat yang sedang Anda pakai.
+3. Klik **Keluarkan** pada perangkat yang tidak Anda kenali, atau **Keluarkan semua perangkat lain** untuk mengakhiri semua sesi selain sesi ini. Perangkat tersebut harus masuk kembali.
+4. Mengganti kata sandi di kartu **Ubah kata sandi** juga otomatis mengeluarkan semua sesi perangkat lain.
+5. Bila server memakai driver sesi selain `database`, kartu menampilkan informasi bahwa fitur memerlukan `SESSION_DRIVER=database`.
+
 ---
 
 ## 3. Panduan Owner
@@ -298,6 +308,32 @@ Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata
 
 > Tips: gunakan nama atau slug properti yang sama persis dengan data di Herakos; angka boleh ditulis `1.500.000` atau `1500000`; tanggal `YYYY-MM-DD` atau `DD/MM/YYYY`.
 
+### 3.18 Membuat rencana cicilan tagihan
+
+![Rencana cicilan di detail tagihan pengelola](screenshots/43-manage-cicilan.jpg)
+
+1. Buka detail tagihan yang belum lunas (menu **Tagihan** → klik nomor tagihan).
+2. Pada kartu **Rencana cicilan** di kanan, klik **Buat rencana cicilan**.
+3. Isi **Jumlah cicilan** (2–12) dan **Jatuh tempo cicilan pertama** → periksa perkiraan nominal per cicilan → klik **Buat rencana cicilan**.
+4. Sistem membagi **sisa tagihan** secara merata (selisih pembulatan masuk ke cicilan terakhir) dan membuat jadwal bulanan. Penghuni menerima notifikasi rencana cicilan.
+5. Penghuni membayar tiap cicilan dari portal (lihat panduan penghuni). Anda juga dapat mencatat pembayaran manual: pada modal **Catat pembayaran**, pilih **Cicilan** lalu isi nominal (maksimal sisa cicilan terpilih).
+6. Klik **Hapus rencana** untuk mengembalikan tagihan ke pembayaran penuh — hanya bisa bila belum ada pembayaran pending/terverifikasi pada cicilan.
+
+> Bila tagihan dikenai denda keterlambatan otomatis, nilai denda ditambahkan ke cicilan terakhir yang belum lunas.
+
+### 3.19 Merekonsiliasi mutasi bank & QRIS
+
+![Halaman rekonsiliasi mutasi bank dan QRIS](screenshots/44-manage-rekonsiliasi.jpg)
+
+1. Buka menu **Rekonsiliasi** (owner atau staf dengan izin `payments.verify`, `payments.record`, atau `invoices.manage`).
+2. Unduh **Template CSV** atau **Template XLSX**; kolom wajib `tanggal` dan `nominal`; kolom opsional `keterangan`, `referensi`, `bank`, `metode`, `properti`. Isi satu baris per mutasi **masuk** (nominal > 0).
+3. Unggah berkas → klik **Impor & cocokkan otomatis**. Ringkasan menampilkan jumlah baris, berhasil diimpor, otomatis tercocokkan, dan baris yang dilewati beserta alasannya.
+4. Sistem mencocokkan tagihan/cicilan yang sisanya **sama persis** dengan nominal mutasi:
+   - bila ada bukti pembayaran pending dengan nominal sama, bukti itu yang diverifikasi;
+   - bila tidak ada, dibuat pembayaran terverifikasi dengan catatan "Rekonsiliasi mutasi" dan penghuni menerima notifikasi.
+5. Bila ada beberapa tagihan dengan sisa yang sama, sebutkan **nomor tagihan** atau **nama penghuni** pada keterangan mutasi agar pencocokan otomatis memilih yang tepat. Bila tetap ambigu, mutasi berstatus **Belum cocok** dengan panel **Saran tagihan**; perbaiki tagihan atau catat pembayaran manual di detail tagihan, lalu klik **Cocokkan otomatis** untuk mencoba lagi.
+6. Mutasi yang tidak relevan (mis. setoran lain) dapat ditandai **Abaikan**. Gunakan tombol **Cocokkan semua otomatis** di kanan atas untuk mencoba ulang seluruh mutasi yang belum cocok.
+
 ---
 
 ## 4. Panduan Staf
@@ -394,6 +430,16 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 
 - Buka menu **Pengumuman** (`/portal/pengumuman`) untuk melihat seluruh pengumuman dari pengelola properti Anda, atau lihat kartu **Pengumuman** di dashboard portal untuk 3 pengumuman terbaru.
 - Pengumuman baru juga dikirim sebagai notifikasi (email, lonceng in-app, dan Web Push bila kategori **Pengumuman & informasi properti** aktif di Profil).
+
+### 5.8 Membayar tagihan dengan rencana cicilan
+
+![Tagihan dengan rencana cicilan di portal penghuni](screenshots/20-portal-tagihan-bayar.jpg)
+
+1. Buka tagihan yang memiliki kartu **Rencana cicilan**. Tabel menampilkan tiap cicilan (nominal, sisa, jatuh tempo, status).
+2. Pilih cicilan yang ingin dibayar: klik **Bayar** pada baris cicilan (atau cicilan pertama yang belum lunas sudah dipilih otomatis). Cicilan terpilih ditandai **Dipilih**.
+3. Nominal QRIS dinamis dan instruksi transfer mengikuti **sisa cicilan terpilih** (bukan total tagihan). Selesaikan pembayaran lalu unggah bukti seperti biasa.
+4. Status cicilan berubah menjadi **Menunggu verifikasi** setelah bukti dikirim; cicilan lain yang belum dibayar tetap dapat dibayar lebih dulu. Setelah pengelola memverifikasi, cicilan menjadi **Lunas**; tagihan utama menjadi **Lunas** bila semua cicilan sudah terverifikasi.
+5. Bila pembayaran cicilan ditolak, alasan tampil di riwayat dan cicilan tersebut dapat dibayar ulang.
 
 ---
 
@@ -535,3 +581,7 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | Impor gagal seluruhnya / kolom wajib tidak ditemukan | Pastikan baris pertama berisi nama kolom persis seperti template (mis. `properti`, `nama_unit`, `harga` untuk Unit) dan properti yang dirujuk sudah ada. Unduh ulang template bila ragu. |
 | Sebagian baris impor dilewati | Lihat tabel **Rincian baris yang dilewati**; penyebab umum: properti/unit tidak ditemukan, nama unit/email duplikat, harga 0/kosong, tanggal tidak valid, atau kontrak bentrok dengan kontrak aktif lain pada unit yang sama. |
 | Impor kontrak tidak membuat tagihan | Tagihan pertama hanya dibuat untuk kontrak berstatus `active`; kontrak `ended` hanya dicatat riwayatnya. |
+| Tombol "Buat rencana cicilan" tidak tampil / rencana tidak bisa dihapus | Rencana hanya untuk tagihan belum lunas yang belum memiliki rencana. Rencana tidak dapat dihapus bila sudah ada pembayaran pending/terverifikasi pada salah satu cicilan. |
+| Mutasi bank tidak cocok otomatis | Pastikan nominal mutasi **sama persis** dengan sisa tagihan/cicilan dan properti sesuai. Bila ada beberapa kandidat, tambahkan nomor tagihan/nama penghuni di kolom `keterangan` atau catat pembayaran manual lalu tandai mutasi diabaikan. |
+| Mutasi dianggap duplikat saat impor | Kombinasi tanggal, nominal, keterangan, referensi, dan properti yang sama sudah pernah diimpor. Ubah referensi/keterangan bila memang transaksi berbeda. |
+| Tombol "Keluarkan" sesi tidak berfungsi | Pastikan server memakai `SESSION_DRIVER=database`. Sesi saat ini memang tidak dapat dikeluarkan dari daftar; gunakan tombol **Keluar**. |
