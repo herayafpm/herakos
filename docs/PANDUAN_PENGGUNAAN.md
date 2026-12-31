@@ -86,7 +86,7 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
 | --- | --- |
 | <img src="screenshots/24-mobile-dashboard.jpg" alt="Dashboard Herakos di ponsel" width="260"> | <img src="screenshots/27-offline.jpg" alt="Halaman offline Herakos" width="260"> |
 
-### 2.4 Verifikasi dua langkah (2FA) untuk owner
+### 2.4 Verifikasi dua langkah (2FA) untuk owner & staf
 
 1. Masuk sebagai owner → buka **Profil** → gulir ke kartu **Verifikasi dua langkah (2FA)** → klik **Aktifkan verifikasi dua langkah**.
 2. Pindai **kode QR** dengan aplikasi autentikator (Google Authenticator, Authy, Microsoft Authenticator, 1Password, dsb.). Bila tidak bisa memindai, salin **kunci manual** yang tampil.
@@ -95,7 +95,7 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
 5. Saat masuk berikutnya, setelah email & kata sandi benar Anda dibawa ke halaman **Verifikasi dua langkah** dan diminta kode 6 digit atau kode pemulihan (format `XXXXX-XXXXX`).
 6. Di kartu 2FA bagian Profil Anda dapat **membuat ulang kode pemulihan** (perlu kata sandi saat ini) atau **menonaktifkan 2FA** (perlu kata sandi + kode autentikator/pemulihan).
 
-> Kehilangan ponsel dan kode pemulihan? Minta bantuan pemilik server untuk mereset kolom 2FA pengguna di database, atau siapkan lebih dari satu kode pemulihan di tempat aman. Verifikasi dua langkah saat ini hanya tersedia untuk akun owner (`role = manager`).
+> Kehilangan ponsel dan kode pemulihan? Minta bantuan pemilik server untuk mereset kolom 2FA pengguna di database, atau siapkan lebih dari satu kode pemulihan di tempat aman. Verifikasi dua langkah tersedia untuk akun **owner** dan **staf**; akun penghuni portal tidak memakai 2FA.
 
 ### 2.5 Mengelola perangkat & sesi login
 
@@ -209,6 +209,7 @@ Herakos dapat dipasang sebagai aplikasi di Android/desktop (Chrome/Edge) dan iOS
    - **Catat pembayaran** manual (nominal, metode tunai/transfer/QRIS, tanggal bayar, catatan, bukti opsional) — langsung tercatat terverifikasi;
    - **Ingatkan via WhatsApp** — membuka WhatsApp (`wa.me`) dengan pesan pengingat siap kirim berisi nama penghuni, nomor tagihan, properti/unit, sisa tagihan, dan status jatuh tempo (tersedia juga sebagai tautan di daftar tagihan, khusus tagihan belum lunas yang penghuninya punya nomor telepon);
    - **Cetak** tagihan;
+   - **Unduh PDF** — mengunduh invoice/tagihan resmi dalam format PDF (rincian biaya sewa, denda, total, pembayaran, cicilan, dan rekening pembayaran);
    - **Batalkan tagihan ini** (hanya jika belum ada pembayaran terverifikasi).
 
 ![Detail tagihan dan verifikasi pembayaran](screenshots/11-detail-tagihan.jpg)
@@ -269,7 +270,7 @@ Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata
 2. Periksa nama penghuni, properti · unit, tanggal berakhir saat ini, usulan periode baru, durasi, total sewa, dan catatan penghuni.
 3. Klik **Setujui** untuk memperpanjang kontrak: tanggal berakhir kontrak diperpanjang, **satu tagihan untuk setiap periode baru dibuat otomatis**, dan penghuni menerima notifikasi. Sistem menolak persetujuan bila unit sudah dibooking/dikontrak pihak lain pada periode tersebut.
 4. Klik **Tolak** untuk menolak (boleh isi alasan) — tanggal berakhir kontrak tidak berubah dan penghuni menerima alasan penolakan.
-5. Tombol hanya tersedia bagi owner atau staf dengan izin `tenancies.manage` pada properti tersebut.
+5. Tombol hanya tersedia bagi owner atau staf dengan izin `tenancies.manage` pada properti tersebut. Klik **Kontrak PDF** di header detail kontrak untuk mengunduh Surat Perjanjian Sewa dalam format PDF.
 
 ### 3.15 Menyelesaikan deposit & check-out
 
@@ -299,12 +300,13 @@ Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata
 
 ![Halaman impor data awal](screenshots/40-impor-data.jpg)
 
-1. Buka menu **Impor Data** (`/manage/impor`, khusus owner). Pilih kartu jenis data: **Unit**, **Penghuni**, atau **Kontrak**.
+1. Buka menu **Impor Data** (`/manage/impor`, khusus owner). Pilih kartu jenis data: **Unit**, **Penghuni**, **Kontrak**, atau **Pembayaran / Saldo Awal**.
 2. Unduh **Template CSV** atau **Template XLSX**, lalu isi satu baris per data tanpa mengubah baris header. Keterangan tiap kolom dan contohnya tampil di tabel **Format kolom** di kanan.
 3. Unggah berkas (CSV/XLSX, maks. 5 MB, maks. 2.000 baris) → klik **Impor Unit/Penghuni/Kontrak**.
 4. Ringkasan hasil menampilkan jumlah baris, berhasil diimpor, dan dilewati; tabel **Rincian baris yang dilewati** menunjukkan nomor baris dan penyebabnya. Perbaiki baris tersebut lalu unggah ulang hanya baris yang gagal.
-5. Urutan yang disarankan: pastikan **Properti** sudah ada → impor **Unit** → impor **Penghuni** → impor **Kontrak**.
+5. Urutan yang disarankan: pastikan **Properti** sudah ada → impor **Unit** → impor **Penghuni** → impor **Kontrak** → impor **Pembayaran / Saldo Awal**.
 6. Kontrak aktif yang berhasil diimpor otomatis membuat tagihan pertama; kontrak yang bentrok dengan kontrak aktif lain pada unit yang sama akan dilewati. Impor tidak mengirim email/notifikasi; kirim undangan portal penghuni secara terpisah dari menu **Penghuni**.
+7. **Pembayaran / Saldo Awal**: isi `properti`, `nomor_tagihan` (nomor tagihan yang sudah ada), `tanggal_bayar` (boleh dengan jam `HH:MM`), `nominal`, serta opsional `metode`, `status` (`verified` default / `pending`), `cicilan_ke` (untuk tagihan bercicilan), `referensi`, dan `catatan`. Pembayaran `verified` langsung mengurangi sisa tagihan; nominal tidak boleh melebihi sisa tagihan/cicilan, dan tagihan yang sudah lunas/dibatalkan atau masih punya pembayaran pending akan dilewati.
 
 > Tips: gunakan nama atau slug properti yang sama persis dengan data di Herakos; angka boleh ditulis `1.500.000` atau `1500000`; tanggal `YYYY-MM-DD` atau `DD/MM/YYYY`.
 
@@ -333,6 +335,25 @@ Buka **Profil** (sidebar kiri bawah). Ubah nama, email, nomor telepon, atau kata
    - bila tidak ada, dibuat pembayaran terverifikasi dengan catatan "Rekonsiliasi mutasi" dan penghuni menerima notifikasi.
 5. Bila ada beberapa tagihan dengan sisa yang sama, sebutkan **nomor tagihan** atau **nama penghuni** pada keterangan mutasi agar pencocokan otomatis memilih yang tepat. Bila tetap ambigu, mutasi berstatus **Belum cocok** dengan panel **Saran tagihan**; perbaiki tagihan atau catat pembayaran manual di detail tagihan, lalu klik **Cocokkan otomatis** untuk mencoba lagi.
 6. Mutasi yang tidak relevan (mis. setoran lain) dapat ditandai **Abaikan**. Gunakan tombol **Cocokkan semua otomatis** di kanan atas untuk mencoba ulang seluruh mutasi yang belum cocok.
+
+### 3.20 Menelusuri Log Aktivitas (khusus owner)
+
+![Halaman Log Aktivitas](screenshots/46-log-aktivitas.jpg)
+
+1. Buka menu **Log Aktivitas** (`/manage/log-aktivitas`). Halaman menampilkan 30 aktivitas terbaru per halaman: waktu, pengguna, aksi, deskripsi, subjek, properti, IP, dan jumlah perubahan.
+2. Gunakan filter **Pengguna**, **Aksi**, **Properti**, **Dari/Sampai tanggal**, dan **Kata kunci** (mis. nomor tagihan atau kata "pembayaran") lalu klik **Terapkan filter**.
+3. Klik **N perubahan** pada kolom Perubahan untuk melihat detail data yang dicatat (mis. nominal, ID tagihan, status). Klik **Reset** untuk menghapus filter.
+4. Halaman ini hanya dapat diakses owner; staf yang membuka URL akan diarahkan ke dashboard.
+
+### 3.21 Melihat Kalender Ketersediaan Unit
+
+![Kalender ketersediaan unit](screenshots/47-kalender-ketersediaan.jpg)
+
+1. Buka menu **Kalender** (`/manage/kalender`). Ringkasan di atas menampilkan total unit, unit kosong sebulan penuh, unit dengan kontrak aktif, unit dengan booking, dan unit perawatan.
+2. Gunakan tombol **Sebelumnya/Berikutnya**, kolom **Bulan**, atau filter **Properti** untuk berpindah periode/properti.
+3. Setiap kartu unit menampilkan strip tanggal 1 s.d. akhir bulan: **hijau** = kontrak aktif, **biru** = booking yang menahan slot, **kuning** = perawatan, **abu-abu** = unit nonaktif, **putih** = kosong. Hari ini ditandai ring/header emerald dan angka hari ini yang terisi ditampilkan di bawah nama unit.
+4. Klik chip event di bawah strip (mis. nama penghuni/tamu) untuk membuka detail kontrak atau halaman booking terkait.
+5. Staf hanya melihat unit pada properti yang ditugaskan dan sesuai izinnya (`units.manage`, `tenancies.manage`, `bookings.view`, atau `bookings.manage`).
 
 ---
 
@@ -440,6 +461,12 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 3. Nominal QRIS dinamis dan instruksi transfer mengikuti **sisa cicilan terpilih** (bukan total tagihan). Selesaikan pembayaran lalu unggah bukti seperti biasa.
 4. Status cicilan berubah menjadi **Menunggu verifikasi** setelah bukti dikirim; cicilan lain yang belum dibayar tetap dapat dibayar lebih dulu. Setelah pengelola memverifikasi, cicilan menjadi **Lunas**; tagihan utama menjadi **Lunas** bila semua cicilan sudah terverifikasi.
 5. Bila pembayaran cicilan ditolak, alasan tampil di riwayat dan cicilan tersebut dapat dibayar ulang.
+
+### 5.9 Mengunduh dokumen PDF (tagihan & kontrak)
+
+- Pada detail tagihan portal, klik **Unduh PDF** untuk mendapatkan invoice/tagihan resmi (rincian biaya sewa, denda, total, pembayaran, cicilan, dan rekening pembayaran).
+- Pada kartu **Kontrak sewa** di dashboard portal, klik **Unduh kontrak PDF** untuk mendapatkan Surat Perjanjian Sewa antara Pengelola dan Anda (memuat data properti/unit, jangka waktu, harga sewa, deposit, dan pasal-pasal perjanjian).
+- Dokumen PDF juga dapat diunduh pengelola dari detail tagihan (**Unduh PDF**) dan detail kontrak (**Kontrak PDF**).
 
 ---
 
@@ -585,3 +612,7 @@ Staf hanya melihat menu & data properti yang ditugaskan. Menu yang tidak menjadi
 | Mutasi bank tidak cocok otomatis | Pastikan nominal mutasi **sama persis** dengan sisa tagihan/cicilan dan properti sesuai. Bila ada beberapa kandidat, tambahkan nomor tagihan/nama penghuni di kolom `keterangan` atau catat pembayaran manual lalu tandai mutasi diabaikan. |
 | Mutasi dianggap duplikat saat impor | Kombinasi tanggal, nominal, keterangan, referensi, dan properti yang sama sudah pernah diimpor. Ubah referensi/keterangan bila memang transaksi berbeda. |
 | Tombol "Keluarkan" sesi tidak berfungsi | Pastikan server memakai `SESSION_DRIVER=database`. Sesi saat ini memang tidak dapat dikeluarkan dari daftar; gunakan tombol **Keluar**. |
+| Impor pembayaran/saldo awal banyak yang dilewati | Pastikan `nomor_tagihan` ada di menu Tagihan dan milik properti yang ditulis; nominal tidak melebihi sisa tagihan/cicilan; tagihan belum lunas/dibatalkan dan tidak memiliki pembayaran pending. Untuk tagihan bercicilan isi `cicilan_ke` bila ingin memilih cicilan tertentu. |
+| Halaman Log Aktivitas tidak bisa dibuka staf | Memang khusus owner. Staf yang membuka `/manage/log-aktivitas` diarahkan kembali ke dashboard. |
+| Kalender tidak menampilkan unit yang dicari | Periksa filter **Properti** dan **Bulan**; pastikan Anda memiliki izin pada properti tersebut. Booking berstatus ditolak/kedaluwarsa/dibatalkan/dikonversi tidak ditampilkan, dan kontrak nonaktif juga tidak. |
+| PDF tagihan/kontrak gagal diunduh | Pastikan ekstensi PHP `dom`, `mbstring`, dan `gd` aktif (kebutuhan aplikasi). Staf operasional tidak dapat mengunduh PDF tagihan (memerlukan izin keuangan), tetapi dapat mengunduh kontrak PDF. |

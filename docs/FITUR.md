@@ -125,6 +125,13 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
 
 > Tangkapan layar: [`12-pembayaran.jpg`](screenshots/12-pembayaran.jpg), [`11-detail-tagihan.jpg`](screenshots/11-detail-tagihan.jpg), [`15-qris.jpg`](screenshots/15-qris.jpg), [`20-portal-tagihan-bayar.jpg`](screenshots/20-portal-tagihan-bayar.jpg), [`43-manage-cicilan.jpg`](screenshots/43-manage-cicilan.jpg).
 
+### 4.7 Dokumen PDF tagihan & kontrak sewa
+- `DocumentPdfService` (Dompdf, A4, font DejaVu Sans) menghasilkan dua dokumen:
+  - **Tagihan/invoice PDF** (`documents/invoice-pdf.blade.php`): kop nama situs, nomor tagihan, status, data penghuni, properti/unit, periode, jatuh tempo, rincian **Biaya sewa** + **Denda keterlambatan** (bila ada), ringkasan Total/Sudah dibayar/Sisa, tabel **Rencana cicilan** (bila tagihan bercicilan), catatan, daftar rekening aktif properti + panduan pembayaran QRIS/transfer, dan footer waktu cetak.
+  - **Surat Perjanjian Sewa** (`documents/tenancy-contract.blade.php`): nomor kontrak `KTR-#####`, identitas Pengelola (owner pertama) & Penyewa, Pasal 1 Objek Sewa (properti, alamat, unit, luas/kapasitas), Pasal 2 Jangka Waktu, Pasal 3 Harga Sewa & Tata Cara Pembayaran (biaya, siklus, jatuh tempo, denda keterlambatan properti, deposit), Pasal 4 Deposit (termasuk rincian bila sudah diselesaikan), Pasal 5 Hak & Kewajiban, Pasal 6 Pengakhiran & Penyelesaian, kolom tanda tangan, dan keterangan dokumen elektronik.
+- **Rute**: pengelola `GET /manage/tagihan/{invoice}/pdf` (izin `invoices.manage`/`payments.verify`/`payments.record` pada properti) dan `GET /manage/kontrak/{tenancy}/pdf` (`tenancies.manage`/`tenants.manage`/`invoices.manage`); penghuni `GET /portal/tagihan/{invoice}/pdf` dan `GET /portal/kontrak/{tenancy}/pdf` (hanya data miliknya; lainnya 404). Respons `inline` `application/pdf` dengan nama berkas `tagihan-{nomor}.pdf` / `kontrak-sewa-{id}.pdf`.
+- Tombol **Unduh PDF** tersedia di header detail tagihan pengelola & portal, **Kontrak PDF** di detail kontrak pengelola, serta **Unduh kontrak PDF** di kartu kontrak dashboard portal.
+
 ## 5. Properti & Unit
 
 **Properti** (`properties`):
@@ -138,6 +145,16 @@ Staf dengan izin `payments.record` dapat mencatat pembayaran langsung terverifik
 - Nama, tipe sewa (`per_room` atau `whole_unit`), siklus tagihan (`monthly`/`yearly`), harga, deposit, luas (m²), kapasitas, deskripsi, fasilitas, urutan.
 - Status operasional: `active`, `maintenance`, `inactive`. **Hunian/ketersediaan dihitung dari kontrak & booking**, bukan dari kolom status.
 - Satu unit tidak boleh memiliki dua kontrak aktif yang tumpang tindih.
+
+## 5A. Kalender Ketersediaan Unit
+
+- Halaman `/manage/kalender` (menu **Kalender**) menampilkan **timeline bulanan per unit**: setiap unit memiliki strip hari 1 s.d. akhir bulan dengan warna penanda **Kosong**, **Kontrak aktif** (emerald), **Booking** (sky), **Perawatan** (amber), dan **Nonaktif** (slate).
+- **Sumber data**: kontrak `active` yang rentangnya beririsan dengan bulan terpilih; booking berstatus `pending_payment`, `waiting_verification`, atau `confirmed` yang menahan slot; status unit `maintenance`/`inactive` (satu bulan penuh). Bila beberapa event bertumpang tindih pada hari yang sama, prioritas tampilan: kontrak > booking > perawatan/nonaktif. Event yang melewati batas bulan dipotong (clipping) ke hari pertama/terakhir bulan.
+- **Ringkasan**: total unit, unit kosong sebulan penuh, unit dengan kontrak aktif, unit dengan booking, dan unit perawatan. Setiap unit menampilkan jumlah hari kosong, status hari ini (bila bulan berjalan), badge status unit, dan daftar event yang dapat diklik menuju detail kontrak/booking/unit.
+- **Filter & navigasi**: pilih properti, input bulan (`type=month`), serta tombol **Sebelumnya/Berikutnya**. Bulan tidak valid jatuh kembali ke bulan berjalan; filter properti di luar wewenang diabaikan.
+- **Otorisasi**: pengguna dengan `units.manage`, `tenancies.manage`, `bookings.view`, atau `bookings.manage` pada properti; staf hanya melihat unit properti yang ditugaskan. Controller: `AvailabilityController`.
+
+> Tangkapan layar: [`47-kalender-ketersediaan.jpg`](screenshots/47-kalender-ketersediaan.jpg).
 
 ## 6. Penghuni & Kontrak
 
@@ -295,21 +312,22 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
   - email dikirim lewat `notify_email()`; di lokal dengan `MAIL_MAILER=log` tautan tercatat di `storage/logs/laravel.log`, di produksi gunakan SMTP.
 - **Profil** (`/profil`): ubah nama, email, nomor telepon, dan kata sandi (memasukkan kata sandi saat ini).
 
-### 14.1 Verifikasi dua langkah (2FA owner)
-- Khusus akun owner (`role = manager`); staf & penghuni tidak melihat kartu 2FA dan endpoint 2FA mengembalikan 403.
+### 14.1 Verifikasi dua langkah (2FA owner & staf)
+- Tersedia untuk akun owner (`role = manager`) dan staf (`role = staff`) melalui `User::canUseTwoFactor()`; akun penghuni portal tidak melihat kartu 2FA dan endpoint 2FA mengembalikan 403.
 - **Aktivasi**: Profil → **Aktifkan verifikasi dua langkah** → server membuat rahasia TOTP acak (Base32, 160-bit) + 8 kode pemulihan, menampilkan **kode QR** (`otpauth://totp/...`) dan kunci manual. Owner memindai dengan aplikasi autentikator lalu memasukkan kode 6 digit untuk konfirmasi (`POST /profil/dua-faktor/konfirmasi`). Setelah aktif, kode pemulihan ditampilkan **sekali** di layar (flash).
-- **Login**: setelah email + kata sandi benar, owner diarahkan ke `/masuk/dua-faktor` (belum login) dan harus memasukkan kode TOTP 6 digit **atau** kode pemulihan sekali pakai. Rate limit 6 percobaan/menit. TOTP memakai HMAC-SHA1, periode 30 detik, toleransi ±1 langkah, dan `two_factor_last_step` mencegah kode yang sama dipakai ulang (anti-replay). Kode pemulihan yang dipakai langsung dihapus dari daftar.
+- **Login**: setelah email + kata sandi benar, owner/staf dengan 2FA aktif diarahkan ke `/masuk/dua-faktor` (belum login) dan harus memasukkan kode TOTP 6 digit **atau** kode pemulihan sekali pakai. Rate limit 6 percobaan/menit. TOTP memakai HMAC-SHA1, periode 30 detik, toleransi ±1 langkah, dan `two_factor_last_step` mencegah kode yang sama dipakai ulang (anti-replay). Kode pemulihan yang dipakai langsung dihapus dari daftar.
 - **Kelola**: buat ulang 8 kode pemulihan (kata sandi saat ini) dan nonaktifkan 2FA (kata sandi + kode TOTP/pemulihan). Rahasia dan kode pemulihan disimpan terenkripsi (`encrypted` / `encrypted:array` dengan `APP_KEY`), disembunyikan dari serialisasi model, dan tidak pernah dikirim ke frontend selain kode QR saat setup.
 - Kolom `users`: `two_factor_secret`, `two_factor_recovery_codes`, `two_factor_confirmed_at`, `two_factor_last_step` (migrasi `2026_12_30_000020`). Service: `App\Services\TwoFactorService`; halaman: `Auth/TwoFactorChallenge` + kartu 2FA di `Profile`.
 
 ### 14.2 Impor data awal (khusus owner)
-- Halaman `/manage/impor` (menu **Impor Data**, hanya owner) mendukung tiga jenis data: **Unit**, **Penghuni**, dan **Kontrak**, dengan unduhan **Template CSV** & **Template XLSX** (`/manage/impor/template/{type}/{format}`).
+- Halaman `/manage/impor` (menu **Impor Data**, hanya owner) mendukung empat jenis data: **Unit**, **Penghuni**, **Kontrak**, dan **Pembayaran / Saldo Awal**, dengan unduhan **Template CSV** & **Template XLSX** (`/manage/impor/template/{type}/{format}`).
 - **Berkas**: CSV/TXT (pemisah `;`, `,`, atau tab; BOM UTF-8 didukung) atau XLSX (sheet pertama; `sharedStrings`, `inlineStr`, sel numerik). Maksimal 5 MB dan 2.000 baris data per unggahan; rate limit 10/menit.
 - **Pemetaan header**: baris pertama berisi nama kolom (tidak peka huruf besar/kecil; spasi/tanda hubung menjadi garis bawah). Alias umum diterima (mis. `nama`/`name`, `harga`/`price`, `tanggal_mulai`/`start_date`). Kolom wajib yang hilang → pesan error di field `file`.
 - **Validasi per baris** (baris gagal dilewati, baris lain tetap diproses):
   - **Unit**: properti (nama/slug) harus ada; `nama_unit` unik per properti; `harga` > 0; `tipe_sewa` `per_kamar`/`unit_utuh`; `siklus` `bulanan`/`tahunan`; `status` `active`/`maintenance`/`inactive`; kapasitas 1–20.
   - **Penghuni**: properti harus ada; nama wajib; email valid & unik bila diisi; kolom kontak/NIK/alamat divalidasi panjangnya.
   - **Kontrak**: properti, unit (nama unit di properti), tanggal mulai, harga sewa > 0 wajib; tanggal akhir opsional (wajib untuk `ended`) dan tidak sebelum tanggal mulai; tanggal jatuh tempo 1–28; penghuni dicari berdasarkan email lalu nama di properti yang sama, atau dibuat baru bila belum ada; **kontrak aktif yang bentrok** dengan kontrak aktif lain pada unit yang sama dilewati. Kontrak aktif otomatis membuat **tagihan pertama** (due date = tanggal mulai); status `ended` mengisi `ended_at` tanpa membuat tagihan.
+  - **Pembayaran / Saldo Awal**: properti, `nomor_tagihan` (harus sudah ada dan milik properti tersebut), `tanggal_bayar` (boleh dengan jam `HH:MM`), dan `nominal` > 0 wajib; `metode` `transfer`/`qris`/`tunai`, `status` `verified` (default) atau `pending`, `cicilan_ke` opsional untuk tagihan bercicilan (kosong = cicilan belum lunas pertama), `referensi` & `catatan` opsional. Tagihan dibatalkan/lunas, pembayaran pending yang belum selesai, atau nominal melebihi sisa tagihan/cicilan dilewati. Pembayaran `verified` langsung mengurangi sisa tagihan (status tagihan dihitung ulang) dan diberi catatan "Impor riwayat: ..."; **tidak** mengirim notifikasi ke penghuni.
 - **Format angka & tanggal**: angka menerima `1.500.000`, `1500000`, `1500000.00`, atau `Rp 1.500.000`; tanggal menerima `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, `YYYY/MM/DD`, `DD.MM.YYYY`, atau serial tanggal Excel.
 - **Hasil impor**: ringkasan total/berhasil/dilewati + daftar maksimal 100 baris gagal (nomor baris & pesan). Audit log `data.imported` mencatat jenis, total, berhasil, dan dilewati. Impor **tidak** mengirim email/notifikasi atau undangan portal.
 - Service: `SpreadsheetReader` (pembaca CSV/XLSX) dan `ImportService` (validasi & penyimpanan); controller: `Manager\ImportController`.
@@ -320,7 +338,12 @@ Setiap staf ditugaskan ke satu atau lebih properti lewat tabel `property_user` (
 - **Ganti kata sandi** di Profil otomatis mengeluarkan semua sesi perangkat lain dan menyebutkan jumlahnya di pesan sukses.
 - Fitur aktif hanya bila `SESSION_DRIVER=database` (default proyek); pada driver lain kartu menampilkan informasi bahwa manajemen sesi memerlukan driver database dan endpoint pengeluaran mengembalikan 404. Service: `SessionManagementService`.
 
-> Tangkapan layar: [`39-profil-2fa.jpg`](screenshots/39-profil-2fa.jpg), [`40-impor-data.jpg`](screenshots/40-impor-data.jpg), [`41-impor-hasil.jpg`](screenshots/41-impor-hasil.jpg), [`42-login-2fa.jpg`](screenshots/42-login-2fa.jpg), [`45-profil-sesi.jpg`](screenshots/45-profil-sesi.jpg).
+### 14.4 Log Aktivitas (khusus owner)
+- Halaman `/manage/log-aktivitas` (menu **Log Aktivitas**) menampilkan seluruh `activity_logs` terbaru lebih dulu, 30 baris per halaman. Setiap baris memuat waktu, pengguna (nama & peran; "Sistem" bila tanpa pengguna), badge aksi, deskripsi, subjek (`Model #id`), properti, IP, dan detail **perubahan** (key/value JSON) yang dapat dibuka.
+- **Filter**: pengguna (`user_id`), aksi (`action`, daftar distinct dari database), properti (`property_id`), rentang tanggal `from`/`to`, dan kata kunci `q` (pencarian case-insensitive pada deskripsi atau nama aksi). Tombol **Reset** mengembalikan filter. Hanya owner (`abort_unless(isManager)`) dan route berada di grup khusus owner; staf yang membuka URL akan diarahkan ke dashboard.
+- Controller: `ActivityLogController`; halaman: `Manage/ActivityLogs/Index`.
+
+> Tangkapan layar: [`39-profil-2fa.jpg`](screenshots/39-profil-2fa.jpg), [`40-impor-data.jpg`](screenshots/40-impor-data.jpg), [`41-impor-hasil.jpg`](screenshots/41-impor-hasil.jpg), [`42-login-2fa.jpg`](screenshots/42-login-2fa.jpg), [`45-profil-sesi.jpg`](screenshots/45-profil-sesi.jpg), [`46-log-aktivitas.jpg`](screenshots/46-log-aktivitas.jpg).
 
 ## 15. Notifikasi, Browser & Scheduler
 
@@ -432,7 +455,7 @@ Jadwal scheduler (timezone `Asia/Jakarta`, `routes/console.php`):
 - Tidak ada SSR Inertia (aset dibangun di lokal, cocok untuk shared hosting).
 - Kompatibilitas QRIS dinamis bergantung pada penerbit/dompet — wajib diuji scan nyata sebelum dipakai produksi.
 
-**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, Dependabot & CodeQL, manajemen deposit & refund check-out, denda keterlambatan otomatis, tiket maintenance dari portal, broadcast pengumuman per properti, impor data awal CSV/XLSX, verifikasi dua langkah (2FA) owner, rencana cicilan tagihan, rekonsiliasi mutasi bank/QRIS, serta manajemen sesi/perangkat login.
+**Sudah tersedia (sebelumnya direncanakan):** reset kata sandi mandiri, ekspor XLSX & PDF server-side, ringkasan arus kas per metode pembayaran, pengingat WhatsApp via tautan `wa.me`, notifikasi in-app + notifikasi browser + Web Push VAPID, PWA installable + halaman offline, tampilan mobile terverifikasi E2E, CI GitHub Actions, code splitting halaman Inertia, perpanjangan sewa online, kuitansi pembayaran PDF, preferensi & perangkat notifikasi push, halaman legal, halaman error kustom, tema email bermerek, embed peta, Dependabot & CodeQL, manajemen deposit & refund check-out, denda keterlambatan otomatis, tiket maintenance dari portal, broadcast pengumuman per properti, impor data awal CSV/XLSX (termasuk riwayat pembayaran/saldo awal), verifikasi dua langkah (2FA) owner & staf, halaman Log Aktivitas, kalender ketersediaan unit, dokumen PDF tagihan & kontrak sewa, rencana cicilan tagihan, rekonsiliasi mutasi bank/QRIS, serta manajemen sesi/perangkat login.
 
 **Belum tercakup (kandidat pengembangan berikutnya):** integrasi API bank/QRIS resmi (rekonsiliasi saat ini berbasis impor mutasi), multi-tenant SaaS, WhatsApp Business API, payment gateway resmi, dan konten SEO artikel.
 

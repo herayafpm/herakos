@@ -4,6 +4,26 @@ Semua perubahan penting pada Herakos dicatat di berkas ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan proyek ini menggunakan [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.6.0] - 2026-12-31
+
+Rilis "Migrasi & Keamanan": impor riwayat pembayaran/saldo awal, 2FA untuk staf, halaman Log Aktivitas, kalender ketersediaan unit, serta dokumen PDF tagihan & kontrak sewa.
+
+### Ditambahkan
+
+- **Impor riwayat pembayaran / saldo awal**: jenis impor baru `payments` (**Pembayaran / Saldo Awal**) di `/manage/impor` dengan template CSV & XLSX. Kolom wajib `properti`, `nomor_tagihan`, `tanggal_bayar`, `nominal`; opsional `metode` (`transfer`/`qris`/`tunai`), `status` (`verified` default / `pending`), `cicilan_ke` (untuk tagihan bercicilan; kosong = cicilan belum lunas pertama), `referensi`, `catatan`. Validasi: tagihan harus ada & milik properti, tidak dibatalkan/lunas, tidak punya pembayaran pending, nominal ≤ sisa tagihan/cicilan. Pembayaran `verified` langsung mengurangi sisa tagihan (status dihitung ulang), dicatat dengan catatan "Impor riwayat: ...", tanpa notifikasi. `ImportTest` bertambah menjadi 8 test.
+- **2FA untuk staf**: `User::canUseTwoFactor()` (owner & staf); kartu 2FA di Profil, aktivasi QR, kode pemulihan, tantangan login `/masuk/dua-faktor`, dan nonaktifkan kini juga berlaku untuk staf. Penghuni portal tetap tidak memakai 2FA (403). `TwoFactorTest` bertambah menjadi 7 test (termasuk login tantangan staf).
+- **Halaman Log Aktivitas** (`/manage/log-aktivitas`, khusus owner): `ActivityLogController` + halaman `Manage/ActivityLogs/Index` dengan filter pengguna, aksi (distinct), properti, rentang tanggal, dan kata kunci (deskripsi/aksi); paginasi 30 baris; detail perubahan JSON yang dapat dibuka; subjek, peran pengguna, dan IP. `ActivityLogTest` (3 test).
+- **Kalender ketersediaan unit** (`/manage/kalender`): `AvailabilityController` + halaman `Manage/Availability/Index` menampilkan timeline bulanan per unit (kontrak aktif, booking pending/verifikasi/terkonfirmasi, perawatan, nonaktif) dengan pewarnaan hari, jumlah hari kosong, ringkasan unit, filter properti/bulan, navigasi bulan, dan tautan event ke kontrak/booking/unit. Staf dibatasi pada properti yang ditugaskan & izinnya. `AvailabilityCalendarTest` (3 test).
+- **Dokumen PDF tagihan & kontrak sewa**: `DocumentPdfService` + `resources/views/documents/invoice-pdf.blade.php` + `documents/tenancy-contract.blade.php` + `DocumentController`. Rute pengelola: `GET /manage/tagihan/{invoice}/pdf` (izin keuangan) dan `GET /manage/kontrak/{tenancy}/pdf` (izin kontrak/penghuni/tagihan); rute penghuni: `GET /portal/tagihan/{invoice}/pdf` dan `GET /portal/kontrak/{tenancy}/pdf` (hanya milik sendiri). Tombol **Unduh PDF** di detail tagihan (pengelola & portal), **Kontrak PDF** di detail kontrak, dan **Unduh kontrak PDF** di dashboard portal. `DocumentPdfTest` (5 test).
+- **E2E** memeriksa halaman Log Aktivitas, Kalender Ketersediaan, serta tautan PDF di dashboard portal & detail tagihan.
+- **Screenshot** (total 49 berkas): `46-log-aktivitas`, `47-kalender-ketersediaan`, pembaruan `40-impor-data` (4 jenis data), `41-impor-hasil`, dan `18-portal` (tombol unduh kontrak PDF).
+
+### Diubah
+
+- Total test menjadi **197 test PHPUnit (2.491 assertion)**; E2E Playwright tetap 9 skenario.
+- Kartu 2FA di Profil kini berlabel "owner & staf"; teks panduan login/keamanan disesuaikan.
+- README, `docs/FITUR.md`, dan `docs/PANDUAN_PENGGUNAAN.md` diperbarui untuk semua fitur v1.6.0.
+
 ## [1.5.0] - 2026-12-31
 
 Rilis yang menambahkan rencana cicilan tagihan, rekonsiliasi mutasi bank/QRIS, dan manajemen perangkat/sesi login.

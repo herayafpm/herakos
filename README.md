@@ -10,7 +10,7 @@
 [![Inertia.js](https://img.shields.io/badge/Inertia.js-v3-9553E9)](https://inertiajs.com)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![CI](https://github.com/herayafpm/herakos/actions/workflows/ci.yml/badge.svg)](https://github.com/herayafpm/herakos/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-184_passing_%2B_9_E2E-brightgreen)](#pengujian--kualitas-kode)
+[![Tests](https://img.shields.io/badge/tests-197_passing_%2B_9_E2E-brightgreen)](#pengujian--kualitas-kode)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **Herakos** membantu pengelola kos dan kontrakan mengelola beberapa properti dari satu tempat: memasarkan properti lewat website publik yang ramah SEO, menerima booking online dengan DP, menerima pembayaran lewat QRIS dinamis atau transfer bank, mengelola kontrak, tagihan, dan pengeluaran, sampai menyajikan laporan laba-rugi kas dan audit aktivitas staf.
@@ -37,7 +37,7 @@
 
 ## Tangkapan Layar
 
-Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`) — desktop 1440×900 dan mobile 390×844. Lihat semua (47 berkas, termasuk perpanjangan sewa, preferensi notifikasi, halaman legal & 404, laporan kerusakan, pengumuman, deposit check-out, tagihan berdenda, impor data, verifikasi dua langkah, rencana cicilan, rekonsiliasi mutasi, dan sesi login) di [`docs/screenshots`](docs/screenshots).
+Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`) — desktop 1440×900 dan mobile 390×844. Lihat semua (49 berkas, termasuk perpanjangan sewa, preferensi notifikasi, halaman legal & 404, laporan kerusakan, pengumuman, deposit check-out, tagihan berdenda, impor data, verifikasi dua langkah, rencana cicilan, rekonsiliasi mutasi, sesi login, log aktivitas, dan kalender ketersediaan unit) di [`docs/screenshots`](docs/screenshots).
 
 ![Beranda website publik Herakos](docs/screenshots/01-beranda.jpg)
 
@@ -75,6 +75,7 @@ Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`
 - **QRIS nominal dinamis** per properti — owner menyimpan payload QRIS statis (tempel payload atau unggah gambar QRIS yang dibaca dengan `jsqr`). Server memvalidasi struktur TLV + CRC16, menyimpan payload terenkripsi, lalu saat pembayaran membuat payload dinamis: tag `01 = 12`, hapus tag tip `55–57`, isi tag `54` dengan nominal (DP atau sisa tagihan), dan hitung ulang CRC. **Konfirmasi pembayaran tetap manual** (tidak ada webhook/settlement otomatis).
 - **Pencatatan pembayaran manual** (tunai/transfer/QRIS) langsung terverifikasi oleh staf berizin `payments.record`.
 - **Kuitansi pembayaran PDF** — setiap pembayaran terverifikasi dapat diunduh sebagai kuitansi resmi (nomor `KW-YYYYMMDD-#####`, terbilang rupiah, metode, verifikator) oleh pengelola maupun penghuni dari portal.
+- **Dokumen PDF tagihan & kontrak sewa** — owner/staf berizin dapat mengunduh **invoice/tagihan PDF** (`/manage/tagihan/{invoice}/pdf`) dan **Surat Perjanjian Sewa PDF** (`/manage/kontrak/{tenancy}/pdf`); penghuni dapat mengunduh tagihannya (`/portal/tagihan/{invoice}/pdf`) dan kontraknya (`/portal/kontrak/{tenancy}/pdf`) dari portal. Invoice memuat rincian biaya sewa, denda, total/dibayar/sisa, jadwal cicilan (bila ada), dan rekening pembayaran; kontrak memuat para pihak, objek sewa, jangka waktu, harga sewa, denda, deposit, pasal hak/kewajiban, serta kolom tanda tangan.
 - **Rencana cicilan tagihan** — owner/staf (`invoices.manage`) dapat membagi sisa tagihan menjadi 2–12 cicilan bulanan (tanggal jatuh tempo pertama dapat diatur; nominal dibagi rata dengan pembulatan tepat di cicilan terakhir). Penghuni memilih cicilan mana pun untuk dibayar lebih dulu dari portal (`?cicilan={id}`); nominal QRIS dinamis/transfer mengikuti cicilan terpilih dan tiap cicilan memiliki status sendiri (Belum bayar/Sebagian/Terlambat/Lunas). Pembayaran manual pengelola juga dialokasikan ke cicilan; rencana hanya dapat dihapus bila belum ada pembayaran pending/terverifikasi pada cicilan. Denda keterlambatan otomatis ditambahkan ke cicilan terakhir yang belum lunas.
 - **Pengingat tagihan via WhatsApp** — tautan `wa.me` siap kirim (berisi nama penghuni, nomor tagihan, properti/unit, sisa tagihan, dan jatuh tempo) dari daftar & detail tagihan.
 - Verifikasi pembayaran invoice memerlukan `payments.verify`; verifikasi DP booking dapat dilakukan dengan `bookings.verify` atau `payments.verify`.
@@ -84,7 +85,7 @@ Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`
 - Preset per properti: **Admin Properti**, **Operasional**, **Keuangan**, dengan opsi izin granular per properti.
 - Fitur khusus owner: staf & penugasan, rekening bank, QRIS, pembuatan/penghapusan properti, dan laporan audit staf.
 - Undangan akun via tautan aktivasi (berlaku 7 hari) untuk staf dan penghuni.
-- **Impor data awal** (khusus owner, `/manage/impor`): unggah **CSV/TXT atau XLSX** untuk **Unit**, **Penghuni**, dan **Kontrak**; template CSV & XLSX dapat diunduh dari halaman impor. Header tidak peka huruf besar/kecil, angka boleh berformat `1.500.000`, tanggal `YYYY-MM-DD` atau `DD/MM/YYYY`. Baris valid disimpan, baris bermasalah (properti/unit tidak ditemukan, duplikat, bentrok kontrak, harga tidak valid) dilewati dan dilaporkan per nomor baris tanpa membatalkan baris lain. Impor kontrak aktif otomatis membuat tagihan pertama; seluruh impor dicatat di audit log (`data.imported`).
+- **Impor data awal** (khusus owner, `/manage/impor`): unggah **CSV/TXT atau XLSX** untuk **Unit**, **Penghuni**, **Kontrak**, dan **Pembayaran / Saldo Awal**; template CSV & XLSX dapat diunduh dari halaman impor. Impor pembayaran mencocokkan nomor tagihan yang sudah ada (opsional per `cicilan_ke`), mendukung status `verified`/`pending`, dan pembayaran terverifikasi langsung mengurangi sisa tagihan tanpa mengirim notifikasi. Header tidak peka huruf besar/kecil, angka boleh berformat `1.500.000`, tanggal `YYYY-MM-DD` atau `DD/MM/YYYY`. Baris valid disimpan, baris bermasalah (properti/unit tidak ditemukan, duplikat, bentrok kontrak, harga tidak valid) dilewati dan dilaporkan per nomor baris tanpa membatalkan baris lain. Impor kontrak aktif otomatis membuat tagihan pertama; seluruh impor dicatat di audit log (`data.imported`).
 
 ### Properti, unit, penghuni & kontrak
 - CRUD properti (kos / kontrakan / campuran) lengkap dengan foto, fasilitas, titik peta, publikasi, pengaturan booking & DP.
@@ -94,6 +95,7 @@ Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`
 - **Deposit & check-out**: setelah kontrak diakhiri, owner/staf mengisi potongan deposit (0 s.d. nilai deposit) dan catatan; sisa deposit dihitung otomatis sebagai dana dikembalikan, tercatat di audit log, dan penghuni menerima notifikasi (email + in-app).
 - **Denda keterlambatan otomatis** per properti: tanpa denda, nominal tetap, atau persentase dari nilai sewa, dengan masa tenggang (0–90 hari). Command `fees:apply` (harian 01:30) menambahkan denda **sekali** ke tagihan yang melewati jatuh tempo + tenggang, memperbarui total tagihan, mencatat audit log, dan memberi tahu penghuni. Rincian biaya sewa + denda tampil di detail tagihan pengelola & portal.
 - **Perpanjangan sewa online**: penghuni mengajukan perpanjangan (1–24 siklus) dari portal → pengelola menyetujui/menolak di menu Kontrak. Persetujuan memperpanjang `end_date`, membuat tagihan setiap periode baru, memeriksa bentrok unit dengan booking/kontrak lain, dan mengirim notifikasi; penolakan menyertakan alasan.
+- **Kalender ketersediaan unit** (`/manage/kalender`, menu **Kalender**): timeline bulanan per unit berisi **kontrak aktif**, **booking** yang menahan slot (pending/verifikasi/terkonfirmasi), serta **perawatan/nonaktif**; hari kosong dihitung otomatis, filter properti dan navigasi bulan sebelumnya/berikutnya tersedia. Staf hanya melihat unit properti yang ditugaskan dan sesuai izinnya.
 
 ### Tagihan, pengeluaran & laporan
 - Generator tagihan otomatis (H-7 bulanan, H-30 tahunan) yang idempoten; tagihan dapat dibuat manual dari halaman Tagihan.
@@ -130,7 +132,8 @@ Semua tangkapan layar diambil dari data demo (`php artisan migrate:fresh --seed`
 ### Akun & scheduler
 - Login/logout, undangan aktivasi akun (berlaku 7 hari), profil, dan **reset kata sandi mandiri** lewat tautan email (berlaku 60 menit, sekali pakai, rate limit).
 - **Perangkat & sesi login**: kartu di **Profil** menampilkan sesi aktif (perangkat/browser, IP, terakhir aktif) tanpa pernah mengirim ID sesi mentah ke frontend (hanya HMAC). Pengguna dapat **mengeluarkan** sesi perangkat lain satu per satu atau sekaligus; sesi saat ini tidak dapat dikeluarkan dari daftar. Mengganti kata sandi otomatis mengeluarkan semua sesi perangkat lain. Memerlukan `SESSION_DRIVER=database` (default proyek); bila driver lain, kartu menampilkan informasi bahwa fitur memerlukan driver database.
-- **Verifikasi dua langkah (2FA) untuk owner**: aktifkan dari **Profil** dengan memindai kode QR (atau memasukkan kunci manual) di aplikasi autentikator TOTP (Google Authenticator, Authy, Microsoft Authenticator, 1Password) lalu konfirmasi kode 6 digit. Tersedia 8 kode pemulihan sekali pakai (dapat dibuat ulang), login owner meminta kode TOTP/kode pemulihan setelah kata sandi, kode TOTP tidak dapat dipakai ulang (anti-replay), dan 2FA dapat dinonaktifkan dengan kata sandi + kode. Rahasia & kode pemulihan disimpan terenkripsi (`APP_KEY`) dan tidak pernah diserialisasi ke frontend.
+- **Verifikasi dua langkah (2FA) untuk owner & staf**: aktifkan dari **Profil** dengan memindai kode QR (atau memasukkan kunci manual) di aplikasi autentikator TOTP (Google Authenticator, Authy, Microsoft Authenticator, 1Password) lalu konfirmasi kode 6 digit. Tersedia 8 kode pemulihan sekali pakai (dapat dibuat ulang), login meminta kode TOTP/kode pemulihan setelah kata sandi, kode TOTP tidak dapat dipakai ulang (anti-replay), dan 2FA dapat dinonaktifkan dengan kata sandi + kode. Rahasia & kode pemulihan disimpan terenkripsi (`APP_KEY`) dan tidak pernah diserialisasi ke frontend. Akun penghuni portal tidak memakai 2FA.
+- **Log Aktivitas** (khusus owner, `/manage/log-aktivitas`): halaman audit terpusat dengan filter **pengguna**, **aksi**, **properti**, **rentang tanggal**, dan **kata kunci** (deskripsi/aksi), paginasi 30 baris, detail perubahan (JSON) yang dapat dibuka per baris, subjek, dan alamat IP.
 - Scheduler (`routes/console.php`, zona waktu `Asia/Jakarta`): kedaluwarsa hold booking tiap 5 menit, generate tagihan harian 01:00, denda keterlambatan harian 01:30, pengingat harian 08:00, dan pemroses antrean tiap menit.
 - Halaman Inertia dimuat *lazy* per halaman (code splitting) sehingga bundle awal ringan.
 
@@ -148,7 +151,7 @@ Penjelasan lengkap setiap modul ada di **[`docs/FITUR.md`](docs/FITUR.md)**, sed
 | Auth & izin | Kustom — login/logout, undangan set password, reset kata sandi via email, middleware role, izin per properti |
 | Antrean & email | `QUEUE_CONNECTION=database`, Laravel Notification (mailer `log` di lokal) |
 | PWA, notifikasi & push | Web App Manifest, Service Worker (`push`, `notificationclick`, cache aset + halaman offline), Notification API, database notifications Laravel, Web Push VAPID (`minishlink/web-push ^11`, `aes128gcm`), polling 45 detik sebagai fallback |
-| Pengujian & CI | PHPUnit 12 (184 test, 2.113 assertion), Playwright (9 skenario E2E termasuk mobile, PWA offline, notifikasi), TypeScript `tsc`, Laravel Pint, GitHub Actions CI + CodeQL + Dependabot |
+| Pengujian & CI | PHPUnit 12 (197 test, 2.491 assertion), Playwright (9 skenario E2E termasuk mobile, PWA offline, notifikasi), TypeScript `tsc`, Laravel Pint, GitHub Actions CI + CodeQL + Dependabot |
 
 ## Kebutuhan Sistem
 
@@ -225,7 +228,7 @@ Semua command dapat dijalankan manual kapan saja (aman & idempoten). Pengiriman 
 ## Pengujian & Kualitas Kode
 
 ```bash
-php artisan test                      # 184 test, 2.113 assertion (SQLite in-memory)
+php artisan test                      # 197 test, 2.491 assertion (SQLite in-memory)
 npx tsc --noEmit                      # type-check TypeScript
 vendor/bin/pint --format agent        # format kode PHP (Laravel Pint)
 npm run build                         # build aset produksi ke public/build
@@ -236,7 +239,7 @@ php artisan storage:link
 npm run test:e2e                      # Windows PowerShell dengan Chrome lokal: $env:PLAYWRIGHT_CHANNEL='chrome'
 ```
 
-**Cakupan test:** `QrisPayloadService` (CRC16, tag dinamis, validasi payload), `BookingService` (hold, anti-overbooking, DP, verifikasi/tolak, konversi, kedaluwarsa), `BillingService`, `PaymentService`, kontrol akses & izin staf, `ReportService` & `ReportExportTest` (DP dihitung sekali, aging piutang, ekspor CSV/XLSX/PDF, otorisasi ekspor), `PasswordResetTest` (tautan reset, kedaluwarsa, sekali pakai), `InvoiceReminderTest` (tautan WhatsApp), `NotificationCenterTest` (notifikasi in-app, izin penerima, tanda baca, isolasi antar pengguna), `WebPushTest` (command VAPID, langganan push per perangkat & perpindahan akun, shared props kunci publik, pengiriman payload via PSR-18 client palsu, penghapusan langganan kedaluwarsa 410, fallback tanpa VAPID), `NotificationPreferencesTest` (preferensi kategori push, antrean job push, notifikasi uji, hapus perangkat milik sendiri), `RenewalTest` (pengajuan & persetujuan/penolakan perpanjangan, pembuatan tagihan baru, bentrok unit, hak akses), `PaymentReceiptTest` (kuitansi PDF hanya untuk pembayaran terverifikasi, isolasi antar penghuni, terbilang), `ManagerCrudTest` (CRUD properti, unit, penghuni, staf & penugasan, pengaturan & rekening, prospek), `DepositSettlementTest` (penyelesaian deposit dengan potongan, validasi kontrak aktif/batas potongan/dobel, notifikasi), `LateFeeTest` (denda tetap & persentase, masa tenggang, sekali terapkan, command `fees:apply`, konfigurasi properti), `MaintenanceTicketTest` (lapor kerusakan + foto, isolasi penghuni, tinjau/selesaikan/tolak, izin staf), `AnnouncementTest` (pengumuman per properti, penerima aktif, portal & dashboard, izin), `ImportTest` (impor unit/penghuni/kontrak dari CSV & XLSX, baris dilewati, template, khusus owner), `TwoFactorTest` (aktivasi 2FA + QR, login tantangan TOTP, anti-replay, kode pemulihan sekali pakai, nonaktifkan & buat ulang kode, khusus owner), `InstallmentTest` (rencana cicilan, pembagian nominal tepat, pembayaran cicilan dari portal, alokasi pembayaran manual, hapus rencana, denda ke cicilan terakhir, izin), `ReconciliationTest` (impor mutasi & duplikat, cocok otomatis, ambigu + saran, verifikasi bukti pending, cicilan, coba ulang/abaikan, template & izin), `SessionManagementTest` (label perangkat, daftar sesi tanpa ID mentah, keluarkan sesi lain, proteksi sesi saat ini/pengguna lain, password mengeluarkan sesi lain, driver non-database), `PublicSiteTest` (termasuk PWA, halaman legal, peta, halaman error kustom, tema email), halaman publik & booking, panel manager, autentikasi & portal penghuni.
+**Cakupan test:** `QrisPayloadService` (CRC16, tag dinamis, validasi payload), `BookingService` (hold, anti-overbooking, DP, verifikasi/tolak, konversi, kedaluwarsa), `BillingService`, `PaymentService`, kontrol akses & izin staf, `ReportService` & `ReportExportTest` (DP dihitung sekali, aging piutang, ekspor CSV/XLSX/PDF, otorisasi ekspor), `PasswordResetTest` (tautan reset, kedaluwarsa, sekali pakai), `InvoiceReminderTest` (tautan WhatsApp), `NotificationCenterTest` (notifikasi in-app, izin penerima, tanda baca, isolasi antar pengguna), `WebPushTest` (command VAPID, langganan push per perangkat & perpindahan akun, shared props kunci publik, pengiriman payload via PSR-18 client palsu, penghapusan langganan kedaluwarsa 410, fallback tanpa VAPID), `NotificationPreferencesTest` (preferensi kategori push, antrean job push, notifikasi uji, hapus perangkat milik sendiri), `RenewalTest` (pengajuan & persetujuan/penolakan perpanjangan, pembuatan tagihan baru, bentrok unit, hak akses), `PaymentReceiptTest` (kuitansi PDF hanya untuk pembayaran terverifikasi, isolasi antar penghuni, terbilang), `ManagerCrudTest` (CRUD properti, unit, penghuni, staf & penugasan, pengaturan & rekening, prospek), `DepositSettlementTest` (penyelesaian deposit dengan potongan, validasi kontrak aktif/batas potongan/dobel, notifikasi), `LateFeeTest` (denda tetap & persentase, masa tenggang, sekali terapkan, command `fees:apply`, konfigurasi properti), `MaintenanceTicketTest` (lapor kerusakan + foto, isolasi penghuni, tinjau/selesaikan/tolak, izin staf), `AnnouncementTest` (pengumuman per properti, penerima aktif, portal & dashboard, izin), `ImportTest` (impor unit/penghuni/kontrak/riwayat pembayaran dari CSV & XLSX, baris dilewati, template, khusus owner), `TwoFactorTest` (aktivasi 2FA + QR untuk owner & staf, login tantangan TOTP, anti-replay, kode pemulihan sekali pakai, nonaktifkan & buat ulang kode, penghuni ditolak), `ActivityLogTest` (halaman log aktivitas khusus owner, filter pengguna/aksi/properti/tanggal/kata kunci, paginasi), `AvailabilityCalendarTest` (timeline kontrak/booking/perawatan, clipping bulan, filter & penugasan staf), `DocumentPdfTest` (PDF tagihan & kontrak untuk pengelola/penghuni, kontrol akses), `InstallmentTest` (rencana cicilan, pembagian nominal tepat, pembayaran cicilan dari portal, alokasi pembayaran manual, hapus rencana, denda ke cicilan terakhir, izin), `ReconciliationTest` (impor mutasi & duplikat, cocok otomatis, ambigu + saran, verifikasi bukti pending, cicilan, coba ulang/abaikan, template & izin), `SessionManagementTest` (label perangkat, daftar sesi tanpa ID mentah, keluarkan sesi lain, proteksi sesi saat ini/pengguna lain, password mengeluarkan sesi lain, driver non-database), `PublicSiteTest` (termasuk PWA, halaman legal, peta, halaman error kustom, tema email), halaman publik & booking, panel manager, autentikasi & portal penghuni.
 
 **E2E (Playwright):** 9 skenario di `tests/e2e/herakos.spec.ts` dan `tests/e2e/mobile-pwa-notifications.spec.ts` — website publik, halaman booking DP + QRIS dinamis, alur owner, pembatasan staf operasional, portal penghuni, reset kata sandi, **mobile tanpa overflow** (publik, owner, portal), **PWA (manifest, service worker, fallback offline)**, dan **notifikasi in-app dari pesan publik**. Playwright otomatis menjalankan `php artisan serve` di `http://127.0.0.1:8000` (atau memakai server yang sudah berjalan; bisa diarahkan lewat `E2E_BASE_URL`). Di CI, Chromium dipasang otomatis.
 
@@ -261,10 +264,11 @@ app/
                              Invoice, Payment, Expense, Report, Staff, Setting, Qris
   Http/Controllers/Tenant/   Portal, Invoice
   Http/Controllers/          NotificationController (in-app), PushSubscriptionController (Web Push),
-                             PaymentReceiptController (kuitansi PDF)
+                             PaymentReceiptController (kuitansi PDF), DocumentController (PDF tagihan/kontrak)
   Http/Controllers/Manager/  + RenewalController (setujui/tolak perpanjangan),
                              MaintenanceTicketController, AnnouncementController, ImportController,
-                             ReconciliationController; InvoiceController (+ cicilan)
+                             ReconciliationController, ActivityLogController, AvailabilityController;
+                             InvoiceController (+ cicilan)
   Http/Controllers/Tenant/   + RenewalController (portal perpanjangan),
                              MaintenanceTicketController, AnnouncementController
   Jobs/                      SendWebPushNotification (antrean Web Push)
@@ -278,7 +282,7 @@ app/
                              ReconciliationService, ReportService, ReportExportService,
                              RenewalService, ReceiptService, WebPushService, TwoFactorService,
                              SessionManagementService, SpreadsheetReader, ImportService,
-                             AccessService, InvitationService
+                             DocumentPdfService, AccessService, InvitationService
   Support/                   Permissions, WhatsApp, helpers (wa_link, notify_email, notify_staff, notify_database)
 database/
   migrations/                22 migrasi domain + tabel bawaan Laravel
@@ -287,17 +291,18 @@ database/
 resources/
   views/                     app.blade.php (root Inertia), layouts/public, public/* (Blade),
                              public/legal/*, errors/* (halaman error kustom), receipts/pdf.blade.php,
+                             documents/invoice-pdf.blade.php, documents/tenancy-contract.blade.php,
                              reports/pdf.blade.php, mail/herakos.css (tema email)
   js/Pages/                  Auth (+ TwoFactorChallenge), Manage/* (termasuk Maintenance,
-                             Announcements, Import, Reconciliation, Invoices/Show + cicilan),
-                             Portal/* (termasuk Renewal, Maintenance, Announcements),
-                             Notifications/* (dimuat lazy); Profile (+ 2FA & sesi login)
+                             Announcements, Import, Reconciliation, ActivityLogs, Availability,
+                             Invoices/Show + cicilan), Portal/* (termasuk Renewal, Maintenance,
+                             Announcements), Notifications/* (dimuat lazy); Profile (+ 2FA & sesi login)
   js/Components/, js/Layouts.tsx, js/app.tsx, js/public.js
   js/lib/pwa.ts              Registrasi service worker + hook tombol "Pasang aplikasi"
   css/app.css                Tailwind CSS 4 + komponen `hk-*`
 routes/                      web.php, auth.php, manager.php, tenant.php, console.php
 tests/
-  Unit/, Feature/            PHPUnit (184 test)
+  Unit/, Feature/            PHPUnit (197 test)
   e2e/*.spec.ts              Playwright E2E (9 skenario: alur utama, mobile, PWA, notifikasi)
 playwright.config.ts         Konfigurasi Playwright (webServer `php artisan serve`)
 .github/                     Workflow CI + CodeQL + Dependabot + template Issue/PR
