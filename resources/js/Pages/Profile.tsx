@@ -1,5 +1,5 @@
-import { Head, useForm } from '@inertiajs/react';
-import { BellRing, KeyRound, RefreshCw, Save, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { BellRing, KeyRound, LogOut, MonitorSmartphone, RefreshCw, Save, ShieldCheck, ShieldOff } from 'lucide-react';
 import { Field, PageHeader, SectionCard } from '../Components/ui';
 
 interface TwoFactorState {
@@ -12,14 +12,30 @@ interface TwoFactorState {
     recovery_codes: string[] | null;
 }
 
+interface SessionItem {
+    id: string;
+    device: string;
+    ip_address: string | null;
+    user_agent: string | null;
+    last_activity: string;
+    last_activity_label: string;
+    current: boolean;
+}
+
+interface SessionState {
+    enabled: boolean;
+    items: SessionItem[];
+}
+
 interface Props {
     profile: { name: string; email: string; phone: string | null; role_label: string };
     pushPreferences: Record<string, boolean>;
     pushCategories: Record<string, string>;
     twoFactor: TwoFactorState | null;
+    sessions: SessionState;
 }
 
-export default function Profile({ profile, pushPreferences, pushCategories, twoFactor }: Props) {
+export default function Profile({ profile, pushPreferences, pushCategories, twoFactor, sessions }: Props) {
     const prefForm = useForm({ preferences: { ...pushPreferences } });
     const startForm = useForm({});
     const confirmForm = useForm({ code: '' });
@@ -54,6 +70,20 @@ export default function Profile({ profile, pushPreferences, pushCategories, twoF
             onSuccess: () => regenForm.reset('password'),
         });
     };
+
+    const revokeSession = (session: SessionItem) => {
+        if (confirm(`Keluarkan sesi ${session.device}${session.ip_address ? ` (${session.ip_address})` : ''}? Perangkat tersebut harus masuk kembali.`)) {
+            router.delete(`/profil/sesi/${session.id}`, { preserveScroll: true });
+        }
+    };
+
+    const revokeOtherSessions = () => {
+        if (confirm('Keluarkan semua perangkat lain yang sedang masuk ke akun Anda? Sesi ini tetap aktif.')) {
+            router.delete('/profil/sesi', { preserveScroll: true });
+        }
+    };
+
+    const otherSessionsCount = sessions.items.filter((session) => !session.current).length;
 
     const submitPreferences = (event: React.FormEvent) => {
         event.preventDefault();
@@ -314,6 +344,71 @@ export default function Profile({ profile, pushPreferences, pushCategories, twoF
                     </div>
                 </SectionCard>
             </form>
+
+            <SectionCard
+                title="Perangkat & sesi login"
+                description="Daftar perangkat yang sedang masuk ke akun Anda. Keluarkan sesi yang tidak Anda kenali."
+                className="mt-6"
+                action={
+                    sessions.enabled && otherSessionsCount > 0 ? (
+                        <button type="button" onClick={revokeOtherSessions} className="hk-btn hk-btn-secondary hk-btn-sm text-rose-600">
+                            <LogOut className="h-3.5 w-3.5" /> Keluarkan semua perangkat lain
+                        </button>
+                    ) : undefined
+                }
+                bodyClassName="p-0"
+            >
+                {!sessions.enabled ? (
+                    <p className="px-5 py-5 text-sm leading-6 text-slate-500">
+                        Manajemen sesi perangkat memerlukan <span className="font-mono text-xs">SESSION_DRIVER=database</span> pada konfigurasi server. Hubungi pengelola
+                        server untuk mengaktifkannya.
+                    </p>
+                ) : sessions.items.length === 0 ? (
+                    <p className="px-5 py-5 text-sm text-slate-500">Belum ada data sesi aktif.</p>
+                ) : (
+                    <ul className="divide-y divide-slate-100">
+                        {sessions.items.map((session) => (
+                            <li key={session.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex min-w-0 items-start gap-3">
+                                    <div
+                                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                                            session.current ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                                        }`}
+                                    >
+                                        <MonitorSmartphone className="h-5 w-5" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
+                                            {session.device}
+                                            {session.current ? (
+                                                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-600/20 ring-inset">
+                                                    Sesi ini
+                                                </span>
+                                            ) : null}
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-slate-500">
+                                            {session.ip_address ? `IP ${session.ip_address} · ` : ''}
+                                            Terakhir aktif {session.last_activity} ({session.last_activity_label})
+                                        </p>
+                                        {session.user_agent ? (
+                                            <p className="mt-0.5 truncate text-[11px] text-slate-400" title={session.user_agent}>
+                                                {session.user_agent}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </div>
+                                {session.current ? (
+                                    <span className="shrink-0 text-xs font-medium text-emerald-700">Sedang digunakan</span>
+                                ) : (
+                                    <button type="button" onClick={() => revokeSession(session)} className="hk-btn hk-btn-secondary hk-btn-sm shrink-0 text-rose-600">
+                                        <LogOut className="h-3.5 w-3.5" /> Keluarkan
+                                    </button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </SectionCard>
         </>
     );
 }

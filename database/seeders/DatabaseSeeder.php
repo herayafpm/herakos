@@ -5,12 +5,14 @@ namespace Database\Seeders;
 use App\Models\ActivityLog;
 use App\Models\Announcement;
 use App\Models\BankAccount;
+use App\Models\BankMutation;
 use App\Models\Booking;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Facility;
 use App\Models\Inquiry;
 use App\Models\Invoice;
+use App\Models\InvoiceInstallment;
 use App\Models\MaintenanceTicket;
 use App\Models\Payment;
 use App\Models\Property;
@@ -40,6 +42,7 @@ class DatabaseSeeder extends Seeder
         $users = $this->seedUsers($properties);
         $this->seedTenantsAndBilling($properties, $users);
         $this->seedCommunity($properties, $users);
+        $this->seedReconciliation($properties);
         $this->seedBookings($properties, $users);
         $this->seedExpenses($properties, $categories, $users);
         $this->seedInquiries($properties);
@@ -495,6 +498,9 @@ class DatabaseSeeder extends Seeder
         $sitiInv2->recalculateStatus();
         $sitiInv3->recalculateStatus();
 
+        // Contoh rencana cicilan 3x untuk tagihan bulan berjalan Siti (Rp 1.500.000).
+        $this->ensureInstallmentPlan($sitiInv3, [500000, 500000, 500000], today()->addDays(7));
+
         // --- Andi Pratama: Rumah Type 36, Griya Asri Kontrakan (dari booking yang dikonversi) ---
         $andiStart = today()->startOfMonth()->subMonthsNoOverflow(1);
         $andiEnd = $andiStart->copy()->addYearNoOverflow()->subDay();
@@ -718,6 +724,60 @@ class DatabaseSeeder extends Seeder
                     'review_note' => 'Teknisi sudah mengecek, penggantian karet keran dijadwalkan Kamis pagi.',
                     'handled_by' => $operasional->id,
                     'handled_at' => now()->subHours(20),
+                ],
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, array{property: Property, units: array<string, Unit>}>  $properties
+     */
+    private function seedReconciliation(array $properties): void
+    {
+        $asri = $properties['asri']['property'];
+        $melati = $properties['melati']['property'];
+
+        $mutations = [
+            [
+                'raw_hash' => hash('sha256', 'demo-mutasi-001'),
+                'property_id' => $asri->id,
+                'mutation_date' => today()->subDay()->toDateString(),
+                'amount' => 3500000,
+                'bank_name' => 'BCA',
+                'method' => 'transfer',
+                'description' => 'Transfer Andi Pratama sewa Rumah Type 36',
+                'reference' => 'TRF-DEMO-001',
+                'status' => BankMutation::STATUS_UNMATCHED,
+            ],
+            [
+                'raw_hash' => hash('sha256', 'demo-mutasi-002'),
+                'property_id' => $melati->id,
+                'mutation_date' => today()->toDateString(),
+                'amount' => 1500000,
+                'bank_name' => 'BCA',
+                'method' => 'transfer',
+                'description' => 'Transfer masuk',
+                'reference' => 'TRF-DEMO-002',
+                'status' => BankMutation::STATUS_UNMATCHED,
+            ],
+        ];
+
+        foreach ($mutations as $mutation) {
+            BankMutation::query()->updateOrCreate(['raw_hash' => $mutation['raw_hash']], $mutation);
+        }
+    }
+
+    /**
+     * @param  list<float|int>  $amounts
+     */
+    private function ensureInstallmentPlan(Invoice $invoice, array $amounts, Carbon $firstDue): void
+    {
+        foreach (array_values($amounts) as $index => $amount) {
+            InvoiceInstallment::query()->updateOrCreate(
+                ['invoice_id' => $invoice->id, 'installment_no' => $index + 1],
+                [
+                    'amount' => $amount,
+                    'due_date' => $firstDue->copy()->addMonthsNoOverflow($index)->toDateString(),
                 ],
             );
         }

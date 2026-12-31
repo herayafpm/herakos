@@ -9,8 +9,10 @@ use App\Models\Property;
 use App\Models\Tenancy;
 use App\Services\AccessService;
 use App\Services\BillingService;
+use App\Services\InstallmentService;
 use App\Services\PaymentService;
 use App\Support\Permissions;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -23,6 +25,7 @@ class InvoiceController extends Controller
         private AccessService $access,
         private BillingService $billing,
         private PaymentService $payments,
+        private InstallmentService $installments,
     ) {}
 
     public function index(Request $request): Response
@@ -32,6 +35,7 @@ class InvoiceController extends Controller
 
         $query = Invoice::query()
             ->with(['property', 'tenancy.unit', 'tenancy.tenant', 'payments'])
+            ->withCount('installments')
             ->whereIn('property_id', $propertyIds);
 
         if ($request->filled('property_id')) {
@@ -87,11 +91,32 @@ class InvoiceController extends Controller
     {
         $this->access->authorize($request->user(), $invoice->property_id);
 
-        $invoice->load(['property', 'tenancy.unit', 'tenancy.tenant', 'payments.verifier', 'payments.recorder']);
+        $invoice->load([
+            'property',
+            'tenancy.unit',
+            'tenancy.tenant',
+            'payments.verifier',
+            'payments.recorder',
+            'payments.installment',
+            'installments.payments',
+        ]);
 
         return Inertia::render('Manage/Invoices/Show', [
             'invoice' => [
                 ...$this->row($invoice, $request),
+                'installments' => $invoice->installments->map(fn ($installment): array => [
+                    'id' => $installment->id,
+                    'installment_no' => $installment->installment_no,
+                    'amount' => (float) $installment->amount,
+                    'paid' => $installment->paidAmount(),
+                    'remaining' => $installment->remainingAmount(),
+                    'due_date' => $installment->due_date->toDateString(),
+                    'status' => $installment->status(),
+                    'status_label' => $installment->statusLabel(),
+                    'status_color' => $installment->statusColor(),
+                    'overdue' => $installment->isOverdue(),
+                    'has_pending' => $installment->hasPendingPayment(),
+                ])->all(),
                 'period_start' => $invoice->period_start->toDateString(),
                 'period_end' => $invoice->period_end->toDateString(),
                 'due_date' => $invoice->due_date->toDateString(),
@@ -106,6 +131,7 @@ class InvoiceController extends Controller
                     'amount' => (float) $payment->amount,
                     'method' => $payment->method,
                     'method_label' => $payment->methodLabel(),
+                    'installment_no' => $payment->installment?->installment_no,
                     'status' => $payment->status,
                     'status_label' => $payment->statusLabel(),
                     'status_color' => $payment->statusColor(),
@@ -156,6 +182,7 @@ class InvoiceController extends Controller
 
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:1'],
+            'installment_id' => ['nullable', 'integer'],
             'method' => ['required', 'in:qris,transfer,cash'],
             'paid_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -168,6 +195,37 @@ class InvoiceController extends Controller
         ], $request->user());
 
         return back()->with('success', 'Pembayaran manual berhasil dicatat.');
+    }
+
+    public function storeInstallments(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->access->authorize($request->user(), $invoice->property_id, Permissions::INVOICES_MANAGE);
+
+        $validated = $request->validate([
+            'installment_count' => ['required', 'integer', 'between:2,12'],
+            'first_due_date' => ['required', 'date'],
+        ], [
+            'installment_count.required' => 'Jumlah cicilan wajib diisi.',
+            'first_due_date.required' => 'Tanggal jatuh tempo cicilan pertama wajib diisi.',
+        ]);
+
+        $created = $this->installments->createPlan(
+            $invoice,
+            $request->user(),
+            (int) $validated['installment_count'],
+            Carbon::parse($validated['first_due_date']),
+        );
+
+        return back()->with('success', 'Rencana cicilan '.count($created).'x berhasil dibuat.');
+    }
+
+    public function destroyInstallments(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->access->authorize($request->user(), $invoice->property_id, Permissions::INVOICES_MANAGE);
+
+        $this->installments->deletePlan($invoice, $request->user());
+
+        return back()->with('success', 'Rencana cicilan berhasil dihapus.');
     }
 
     public function cancel(Request $request, Invoice $invoice): RedirectResponse
@@ -236,6 +294,7 @@ class InvoiceController extends Controller
             'status_color' => $invoice->statusColor(),
             'overdue' => $invoice->isOverdue(),
             'has_pending' => $invoice->hasPendingPayment(),
+            'installments_count' => (int) ($invoice->installments_count ?? $invoice->installments()->count()),
             'can_manage' => $request->user()->hasPermissionOn($invoice->property_id, Permissions::INVOICES_MANAGE),
             'whatsapp_url' => $invoice->whatsappReminderUrl(),
         ];

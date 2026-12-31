@@ -85,6 +85,17 @@ class LateFeeService
                 'late_fee_applied_at' => now(),
             ]);
 
+            // Bila tagihan memiliki rencana cicilan, denda ditambahkan ke cicilan terakhir yang belum lunas.
+            $installments = $invoice->installments()->with('payments')->get();
+
+            if ($installments->isNotEmpty()) {
+                $target = $installments->reverse()->first(fn ($installment): bool => $installment->remainingAmount() > 0);
+
+                if ($target) {
+                    $target->update(['amount' => round((float) $target->amount + $fee, 2)]);
+                }
+            }
+
             $invoice->recalculateStatus();
 
             $this->access->logActivity(

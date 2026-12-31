@@ -92,9 +92,14 @@ test.describe('Dashboard pengelola', () => {
         await expect(page.getByText('Format kolom: Unit').first()).toBeVisible();
         await expect(page.getByRole('link', { name: /Template CSV/i }).first()).toBeVisible();
 
+        await page.goto('/manage/rekonsiliasi');
+        await expect(page.getByRole('heading', { name: 'Rekonsiliasi Mutasi Bank & QRIS', level: 1 })).toBeVisible();
+        await expect(page.getByText('Transfer Andi Pratama sewa Rumah Type 36').first()).toBeVisible();
+
         await page.goto('/profil');
         await expect(page.getByRole('heading', { name: 'Verifikasi dua langkah (2FA)' })).toBeVisible();
         await expect(page.getByRole('button', { name: /Aktifkan verifikasi dua langkah/i })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Perangkat & sesi login' })).toBeVisible();
 
         await page.goto('/manage/qris');
         await expect(page.getByRole('heading', { name: 'QRIS Dinamis', exact: true, level: 1 })).toBeVisible();

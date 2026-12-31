@@ -16,9 +16,15 @@ class PaymentService
 {
     public function __construct(private AccessService $access) {}
 
-    public function submitInvoicePayment(Invoice $invoice, string $method, UploadedFile $proof, ?string $notes = null, ?User $actor = null): Payment
-    {
-        return DB::transaction(function () use ($invoice, $method, $proof, $notes, $actor): Payment {
+    public function submitInvoicePayment(
+        Invoice $invoice,
+        string $method,
+        UploadedFile $proof,
+        ?string $notes = null,
+        ?User $actor = null,
+        ?int $installmentId = null,
+    ): Payment {
+        return DB::transaction(function () use ($invoice, $method, $proof, $notes, $actor, $installmentId): Payment {
             $invoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
 
             if ($invoice->status === Invoice::STATUS_CANCELLED) {
@@ -29,11 +35,36 @@ class PaymentService
                 throw ValidationException::withMessages(['payment' => 'Tagihan ini sudah lunas.']);
             }
 
-            if ($invoice->hasPendingPayment()) {
-                throw ValidationException::withMessages(['payment' => 'Masih ada pembayaran yang menunggu verifikasi untuk tagihan ini.']);
-            }
+            $hasPlan = $invoice->installments()->exists();
+            $installment = null;
 
-            $remaining = $invoice->remainingAmount();
+            if ($hasPlan) {
+                if (! $installmentId) {
+                    throw ValidationException::withMessages(['installment_id' => 'Pilih cicilan yang ingin dibayar.']);
+                }
+
+                $installment = $invoice->installments()->with('payments')->find($installmentId);
+
+                if (! $installment) {
+                    throw ValidationException::withMessages(['installment_id' => 'Cicilan tidak ditemukan pada tagihan ini.']);
+                }
+
+                if ($installment->remainingAmount() <= 0) {
+                    throw ValidationException::withMessages(['installment_id' => 'Cicilan ini sudah lunas.']);
+                }
+
+                if ($installment->hasPendingPayment()) {
+                    throw ValidationException::withMessages(['installment_id' => 'Masih ada pembayaran yang menunggu verifikasi untuk cicilan ini.']);
+                }
+
+                $remaining = $installment->remainingAmount();
+            } else {
+                if ($invoice->hasPendingPayment()) {
+                    throw ValidationException::withMessages(['payment' => 'Masih ada pembayaran yang menunggu verifikasi untuk tagihan ini.']);
+                }
+
+                $remaining = $invoice->remainingAmount();
+            }
 
             if ($remaining <= 0) {
                 throw ValidationException::withMessages(['payment' => 'Tidak ada sisa tagihan yang perlu dibayar.']);
@@ -44,6 +75,7 @@ class PaymentService
             $payment = Payment::create([
                 'property_id' => $invoice->property_id,
                 'invoice_id' => $invoice->id,
+                'installment_id' => $installment?->id,
                 'amount' => $remaining,
                 'method' => $method,
                 'status' => Payment::STATUS_PENDING,
@@ -53,12 +85,14 @@ class PaymentService
                 'recorded_by' => $actor?->id,
             ]);
 
+            $installmentLabel = $installment ? " cicilan ke-{$installment->installment_no}" : '';
+
             $this->access->logActivity(
                 'payment.submitted',
-                "Bukti pembayaran untuk tagihan {$invoice->invoice_number} diunggah.",
+                "Bukti pembayaran{$installmentLabel} untuk tagihan {$invoice->invoice_number} diunggah.",
                 $invoice->property_id,
                 $payment,
-                ['invoice_id' => $invoice->id, 'amount' => $remaining, 'method' => $method],
+                ['invoice_id' => $invoice->id, 'installment_id' => $installment?->id, 'amount' => $remaining, 'method' => $method],
                 $actor,
             );
 
@@ -70,7 +104,7 @@ class PaymentService
                 Permissions::PAYMENTS_VERIFY,
                 'Bukti pembayaran menunggu verifikasi',
                 [
-                    "{$tenantName} mengirim bukti pembayaran tagihan {$invoice->invoice_number} sebesar ".rupiah($remaining).' via '.$payment->methodLabel().'.',
+                    "{$tenantName} mengirim bukti pembayaran{$installmentLabel} tagihan {$invoice->invoice_number} sebesar ".rupiah($remaining).' via '.$payment->methodLabel().'.',
                     'Periksa bukti dan verifikasi di menu Pembayaran.',
                 ],
                 '/manage/pembayaran',
@@ -81,7 +115,7 @@ class PaymentService
     }
 
     /**
-     * @param  array{amount: float|int|string, method: string, paid_at?: ?string, notes?: ?string, proof?: ?UploadedFile}  $data
+     * @param  array{amount: float|int|string, method: string, paid_at?: ?string, notes?: ?string, proof?: ?UploadedFile, installment_id?: ?int}  $data
      */
     public function recordManualInvoicePayment(Invoice $invoice, array $data, User $actor): Payment
     {
@@ -92,7 +126,29 @@ class PaymentService
                 throw ValidationException::withMessages(['amount' => 'Tagihan ini sudah dibatalkan.']);
             }
 
-            $remaining = $invoice->remainingAmount();
+            $installment = null;
+
+            if ($invoice->installments()->exists()) {
+                $installments = $invoice->installments()->with('payments')->get();
+                $installmentId = isset($data['installment_id']) && $data['installment_id'] ? (int) $data['installment_id'] : null;
+
+                $installment = $installmentId
+                    ? $installments->firstWhere('id', $installmentId)
+                    : $installments->first(fn ($item): bool => $item->remainingAmount() > 0);
+
+                if (! $installment) {
+                    throw ValidationException::withMessages(['installment_id' => 'Pilih cicilan yang valid untuk tagihan ini.']);
+                }
+
+                if ($installment->remainingAmount() <= 0) {
+                    throw ValidationException::withMessages(['installment_id' => 'Cicilan ini sudah lunas.']);
+                }
+
+                $remaining = $installment->remainingAmount();
+            } else {
+                $remaining = $invoice->remainingAmount();
+            }
+
             $amount = (float) $data['amount'];
 
             if ($amount <= 0) {
@@ -100,7 +156,7 @@ class PaymentService
             }
 
             if ($amount > $remaining + 0.0001) {
-                throw ValidationException::withMessages(['amount' => 'Nominal melebihi sisa tagihan (Rp '.number_format($remaining, 0, ',', '.').').']);
+                throw ValidationException::withMessages(['amount' => 'Nominal melebihi sisa '.($installment ? 'cicilan' : 'tagihan').' (Rp '.number_format($remaining, 0, ',', '.').').']);
             }
 
             $proofPath = isset($data['proof']) && $data['proof'] instanceof UploadedFile
@@ -110,6 +166,7 @@ class PaymentService
             $payment = Payment::create([
                 'property_id' => $invoice->property_id,
                 'invoice_id' => $invoice->id,
+                'installment_id' => $installment?->id,
                 'amount' => $amount,
                 'method' => $data['method'],
                 'status' => Payment::STATUS_VERIFIED,
@@ -123,12 +180,14 @@ class PaymentService
 
             $invoice->recalculateStatus();
 
+            $installmentLabel = $installment ? " (cicilan ke-{$installment->installment_no})" : '';
+
             $this->access->logActivity(
                 'payment.recorded',
-                'Pembayaran manual sebesar Rp '.number_format($amount, 0, ',', '.')." dicatat untuk tagihan {$invoice->invoice_number}.",
+                'Pembayaran manual sebesar Rp '.number_format($amount, 0, ',', '.')." dicatat untuk tagihan {$invoice->invoice_number}{$installmentLabel}.",
                 $invoice->property_id,
                 $payment,
-                ['invoice_id' => $invoice->id, 'amount' => $amount, 'method' => $data['method']],
+                ['invoice_id' => $invoice->id, 'installment_id' => $installment?->id, 'amount' => $amount, 'method' => $data['method']],
                 $actor,
             );
 
@@ -319,7 +378,7 @@ class PaymentService
         }
     }
 
-    private function notifyInvoiceVerified(Invoice $invoice, ?Payment $payment): void
+    public function notifyInvoiceVerified(Invoice $invoice, ?Payment $payment): void
     {
         $email = $invoice->tenancy?->tenant?->email;
 

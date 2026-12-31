@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Check, FileImage, FileText, MessageCircle, Printer, Receipt, Wallet, X } from 'lucide-react';
+import { ArrowLeft, CalendarRange, Check, FileImage, FileText, MessageCircle, Printer, Receipt, Trash2, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Field, Modal, PageHeader, SectionCard, formatDate, formatDateTime, formatRupiah, todayString } from '../../../Components/ui';
 import type { PageProps } from '../../../types';
@@ -9,6 +9,7 @@ interface PaymentRow {
     amount: number;
     method: string;
     method_label: string;
+    installment_no: number | null;
     status: string;
     status_label: string;
     status_color: string;
@@ -18,6 +19,20 @@ interface PaymentRow {
     verifier: string | null;
     rejection_reason: string | null;
     notes: string | null;
+}
+
+interface InstallmentRow {
+    id: number;
+    installment_no: number;
+    amount: number;
+    paid: number;
+    remaining: number;
+    due_date: string;
+    status: string;
+    status_label: string;
+    status_color: string;
+    overdue: boolean;
+    has_pending: boolean;
 }
 
 interface InvoiceDetail {
@@ -44,6 +59,7 @@ interface InvoiceDetail {
     notes: string | null;
     tenancy_id: number | null;
     whatsapp_url: string | null;
+    installments: InstallmentRow[];
     payments: PaymentRow[];
 }
 
@@ -57,17 +73,46 @@ interface Props {
 export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }: Props) {
     const { site } = usePage<PageProps>().props;
     const [manualOpen, setManualOpen] = useState(false);
+    const [planOpen, setPlanOpen] = useState(false);
     const [rejectTarget, setRejectTarget] = useState<PaymentRow | null>(null);
+    const hasInstallments = invoice.installments.length > 0;
 
     const manualForm = useForm({
         amount: invoice.remaining > 0 ? invoice.remaining : invoice.amount,
+        installment_id: null as number | null,
         method: 'transfer',
         paid_at: todayString(),
         notes: '',
         proof: null as File | null,
     });
 
+    const planForm = useForm({
+        installment_count: 3,
+        first_due_date: invoice.due_date >= todayString() ? invoice.due_date : todayString(),
+    });
+
     const rejectForm = useForm({ rejection_reason: '' });
+    const planError = (planForm.errors as Record<string, string | undefined>).installments;
+
+    const openManual = () => {
+        const target = hasInstallments ? invoice.installments.find((item) => item.remaining > 0) : null;
+        manualForm.setData({
+            amount: target ? target.remaining : invoice.remaining > 0 ? invoice.remaining : invoice.amount,
+            installment_id: target ? target.id : null,
+            method: 'transfer',
+            paid_at: todayString(),
+            notes: '',
+            proof: null,
+        });
+        manualForm.clearErrors();
+        setManualOpen(true);
+    };
+
+    const selectManualInstallment = (value: string) => {
+        const id = value ? Number(value) : null;
+        const target = invoice.installments.find((item) => item.id === id);
+        manualForm.setData((data) => ({ ...data, installment_id: id, amount: target ? target.remaining : data.amount }));
+    };
 
     const submitManual = (event: React.FormEvent) => {
         event.preventDefault();
@@ -80,6 +125,20 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                 manualForm.reset('notes', 'proof');
             },
         });
+    };
+
+    const submitPlan = (event: React.FormEvent) => {
+        event.preventDefault();
+        planForm.post(`/manage/tagihan/${invoice.id}/cicilan`, {
+            preserveScroll: true,
+            onSuccess: () => setPlanOpen(false),
+        });
+    };
+
+    const removePlan = () => {
+        if (confirm('Hapus rencana cicilan? Tagihan kembali harus dibayar penuh (atau dapat dibuat rencana baru).')) {
+            router.delete(`/manage/tagihan/${invoice.id}/cicilan`, { preserveScroll: true });
+        }
     };
 
     const verify = (payment: PaymentRow) => {
@@ -124,7 +183,7 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                     </a>
                 ) : null}
                 {canRecord && invoice.status !== 'cancelled' && invoice.remaining > 0 ? (
-                    <button type="button" onClick={() => setManualOpen(true)} className="hk-btn hk-btn-primary no-print">
+                    <button type="button" onClick={openManual} className="hk-btn hk-btn-primary no-print">
                         <Wallet className="h-4 w-4" /> Catat pembayaran
                     </button>
                 ) : null}
@@ -229,7 +288,68 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                     ) : null}
                 </div>
 
-                <div className="space-y-6 lg:col-span-7">
+                <div className="min-w-0 space-y-6 lg:col-span-7">
+                    {hasInstallments || (canManage && invoice.status !== 'cancelled' && invoice.status !== 'paid' && invoice.remaining > 0) ? (
+                        <SectionCard
+                            title="Rencana cicilan"
+                            description={hasInstallments ? 'Penghuni membayar tagihan ini per cicilan.' : 'Bagi sisa tagihan menjadi beberapa cicilan bulanan untuk penghuni.'}
+                            action={
+                                hasInstallments && canManage ? (
+                                    <button type="button" onClick={removePlan} className="hk-btn hk-btn-ghost hk-btn-sm text-rose-600 hover:bg-rose-50 no-print">
+                                        <Trash2 className="h-3.5 w-3.5" /> Hapus rencana
+                                    </button>
+                                ) : !hasInstallments && canManage ? (
+                                    <button type="button" onClick={() => setPlanOpen(true)} className="hk-btn hk-btn-primary hk-btn-sm no-print">
+                                        <CalendarRange className="h-3.5 w-3.5" /> Buat rencana cicilan
+                                    </button>
+                                ) : undefined
+                            }
+                            bodyClassName={hasInstallments ? 'p-0' : 'p-5'}
+                        >
+                            {hasInstallments ? (
+                                <div className="overflow-x-auto">
+                                    <table className="min-w-full divide-y divide-slate-100">
+                                        <thead className="bg-slate-50/70">
+                                            <tr>
+                                                <th className="hk-th">Cicilan</th>
+                                                <th className="hk-th">Jatuh tempo</th>
+                                                <th className="hk-th text-right">Nominal</th>
+                                                <th className="hk-th text-right">Dibayar</th>
+                                                <th className="hk-th text-right">Sisa</th>
+                                                <th className="hk-th">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {invoice.installments.map((installment) => (
+                                                <tr key={installment.id}>
+                                                    <td className="hk-td text-sm font-semibold text-slate-900">Cicilan ke-{installment.installment_no}</td>
+                                                    <td className="hk-td whitespace-nowrap text-xs">
+                                                        {formatDate(installment.due_date)}
+                                                        {installment.overdue ? <span className="ml-1 font-semibold text-rose-600">(terlambat)</span> : null}
+                                                    </td>
+                                                    <td className="hk-td text-right whitespace-nowrap text-sm font-medium">{formatRupiah(installment.amount)}</td>
+                                                    <td className="hk-td text-right whitespace-nowrap text-xs text-emerald-700">{formatRupiah(installment.paid)}</td>
+                                                    <td className="hk-td text-right whitespace-nowrap text-sm font-semibold">{formatRupiah(installment.remaining)}</td>
+                                                    <td className="hk-td">
+                                                        <div className="flex flex-wrap items-center gap-1">
+                                                            <Badge color={installment.status_color}>{installment.status_label}</Badge>
+                                                            {installment.has_pending ? <Badge color="sky">Menunggu verifikasi</Badge> : null}
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <p className="text-sm leading-6 text-slate-600">
+                                    Belum ada rencana cicilan. Sisa tagihan <span className="font-semibold text-slate-900">{formatRupiah(invoice.remaining)}</span> saat ini
+                                    dibayar sekaligus oleh penghuni.
+                                </p>
+                            )}
+                        </SectionCard>
+                    ) : null}
+
                     {pendingPayments.length > 0 && canVerify ? (
                         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 no-print">
                             <p className="text-sm font-bold text-amber-900">{pendingPayments.length} pembayaran menunggu verifikasi</p>
@@ -247,7 +367,8 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                                         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                             <div className="min-w-0">
                                                 <p className="text-sm font-bold text-slate-900">
-                                                    {formatRupiah(payment.amount)} <span className="font-normal text-slate-500">· {payment.method_label}</span>{' '}
+                                                    {formatRupiah(payment.amount)} <span className="font-normal text-slate-500">· {payment.method_label}</span>
+                                                    {payment.installment_no ? <span className="font-normal text-slate-500"> · Cicilan ke-{payment.installment_no}</span> : null}{' '}
                                                     <Badge color={payment.status_color}>{payment.status_label}</Badge>
                                                 </p>
                                                 <p className="mt-1 text-xs text-slate-500">
@@ -318,6 +439,22 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
             >
                 <form onSubmit={submitManual} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
+                        {hasInstallments ? (
+                            <Field label="Cicilan" error={manualForm.errors.installment_id} className="sm:col-span-2">
+                                <select
+                                    value={manualForm.data.installment_id ?? ''}
+                                    onChange={(e) => selectManualInstallment(e.target.value)}
+                                    className="hk-input"
+                                    required
+                                >
+                                    {invoice.installments.map((installment) => (
+                                        <option key={installment.id} value={installment.id} disabled={installment.remaining <= 0}>
+                                            Cicilan ke-{installment.installment_no} · sisa {formatRupiah(installment.remaining)} · jatuh tempo {formatDate(installment.due_date)}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                        ) : null}
                         <Field label="Nominal (Rp)" error={manualForm.errors.amount}>
                             <input
                                 type="number"
@@ -367,6 +504,59 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                         </button>
                         <button type="submit" disabled={manualForm.processing} className="hk-btn hk-btn-primary">
                             {manualForm.processing ? 'Menyimpan...' : 'Catat pembayaran'}
+                        </button>
+                    </div>
+                </form>
+            </Modal>
+
+            <Modal
+                open={planOpen}
+                onClose={() => setPlanOpen(false)}
+                title="Buat Rencana Cicilan"
+                description={`Tagihan ${invoice.invoice_number} · sisa ${formatRupiah(invoice.remaining)}`}
+            >
+                <form onSubmit={submitPlan} className="space-y-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <Field label="Jumlah cicilan" error={planForm.errors.installment_count} hint="Antara 2 sampai 12 cicilan.">
+                            <input
+                                type="number"
+                                min={2}
+                                max={12}
+                                value={planForm.data.installment_count}
+                                onChange={(e) => planForm.setData('installment_count', Number(e.target.value))}
+                                className="hk-input"
+                                required
+                            />
+                        </Field>
+                        <Field label="Jatuh tempo cicilan pertama" error={planForm.errors.first_due_date} hint="Cicilan berikutnya jatuh tempo setiap bulan.">
+                            <input
+                                type="date"
+                                value={planForm.data.first_due_date}
+                                onChange={(e) => planForm.setData('first_due_date', e.target.value)}
+                                className="hk-input"
+                                required
+                            />
+                        </Field>
+                    </div>
+                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900">
+                        <p className="flex items-center justify-between gap-3">
+                            <span>Perkiraan per cicilan</span>
+                            <span className="font-extrabold">
+                                {formatRupiah(Math.round(invoice.remaining / Math.max(2, Math.min(12, Number(planForm.data.installment_count) || 2))))}
+                            </span>
+                        </p>
+                        <p className="mt-1 text-xs text-emerald-700">
+                            Total sisa {formatRupiah(invoice.remaining)} dibagi {planForm.data.installment_count} cicilan. Penghuni dapat memilih cicilan mana pun untuk
+                            dibayar lebih dulu melalui portal.
+                        </p>
+                    </div>
+                    {planError ? <p className="text-xs font-medium text-rose-600">{planError}</p> : null}
+                    <div className="flex justify-end gap-2">
+                        <button type="button" onClick={() => setPlanOpen(false)} className="hk-btn hk-btn-secondary">
+                            Batal
+                        </button>
+                        <button type="submit" disabled={planForm.processing} className="hk-btn hk-btn-primary">
+                            {planForm.processing ? 'Menyimpan...' : 'Buat rencana cicilan'}
                         </button>
                     </div>
                 </form>

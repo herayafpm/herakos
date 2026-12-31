@@ -30,6 +30,7 @@ class InvoiceController extends Controller
 
         $query = Invoice::query()
             ->with(['property', 'tenancy.unit', 'payments'])
+            ->withCount('installments')
             ->whereHas('tenancy', fn ($inner) => $inner->where('tenant_id', $tenant->id));
 
         $status = (string) $request->query('status', '');
@@ -58,25 +59,54 @@ class InvoiceController extends Controller
         $tenant = $this->tenant($request);
         $this->authorizeInvoice($invoice, $tenant);
 
-        $invoice->load(['property.qris', 'property.bankAccounts', 'tenancy.unit', 'tenancy.tenant', 'payments.verifier', 'payments.recorder']);
+        $invoice->load([
+            'property.qris',
+            'property.bankAccounts',
+            'tenancy.unit',
+            'tenancy.tenant',
+            'payments.verifier',
+            'payments.recorder',
+            'payments.installment',
+            'installments.payments',
+        ]);
+
+        $installments = $invoice->installments;
+        $hasPlan = $installments->isNotEmpty();
+        $totalRemaining = $invoice->remainingAmount();
+        $selectedInstallment = null;
+
+        if ($hasPlan) {
+            $requestedId = (int) $request->integer('cicilan');
+            $candidate = $requestedId ? $installments->firstWhere('id', $requestedId) : null;
+
+            if ($candidate && ($candidate->remainingAmount() <= 0 || $candidate->hasPendingPayment())) {
+                $candidate = null;
+            }
+
+            $selectedInstallment = $candidate ?? $installments->first(
+                fn ($installment): bool => $installment->remainingAmount() > 0 && ! $installment->hasPendingPayment(),
+            );
+        }
+
+        $payAmount = $hasPlan ? (float) ($selectedInstallment?->remainingAmount() ?? 0) : $totalRemaining;
+        $hasPendingForPayment = $hasPlan ? (bool) $selectedInstallment?->hasPendingPayment() : $invoice->hasPendingPayment();
 
         $qrisData = null;
         $qrisSetting = $invoice->property?->qris;
-        $remaining = $invoice->remainingAmount();
 
         if (
-            $remaining > 0
+            $payAmount > 0
             && $invoice->status !== Invoice::STATUS_CANCELLED
-            && ! $invoice->hasPendingPayment()
+            && ! $hasPendingForPayment
             && $qrisSetting
             && $qrisSetting->is_active
         ) {
             try {
-                $payload = $this->qris->generateDynamic($qrisSetting->payload, $remaining);
+                $payload = $this->qris->generateDynamic($qrisSetting->payload, $payAmount);
                 $qrisData = [
                     'merchant_name' => $qrisSetting->merchant_name,
                     'merchant_city' => $qrisSetting->merchant_city,
-                    'amount' => $remaining,
+                    'amount' => $payAmount,
                     'image' => $this->qrRenderer->dataUri($payload, 380),
                 ];
             } catch (Throwable $exception) {
@@ -102,9 +132,30 @@ class InvoiceController extends Controller
                 'unit' => $invoice->tenancy?->unit?->name,
                 'tenant' => $invoice->tenancy?->tenant?->name,
                 'notes' => $invoice->notes,
+                'has_installments' => $hasPlan,
+                'selected_installment_id' => $selectedInstallment?->id,
+                'pay_amount' => $payAmount,
+                'total_remaining' => $totalRemaining,
+                'installments' => $installments->map(fn ($installment): array => [
+                    'id' => $installment->id,
+                    'installment_no' => $installment->installment_no,
+                    'amount' => (float) $installment->amount,
+                    'paid' => $installment->paidAmount(),
+                    'remaining' => $installment->remainingAmount(),
+                    'due_date' => $installment->due_date->toDateString(),
+                    'status' => $installment->status(),
+                    'status_label' => $installment->statusLabel(),
+                    'status_color' => $installment->statusColor(),
+                    'overdue' => $installment->isOverdue(),
+                    'has_pending' => $installment->hasPendingPayment(),
+                    'can_pay' => $installment->remainingAmount() > 0
+                        && ! $installment->hasPendingPayment()
+                        && $invoice->status !== Invoice::STATUS_CANCELLED,
+                ])->all(),
                 'payments' => $invoice->payments->map(fn (Payment $payment): array => [
                     'id' => $payment->id,
                     'amount' => (float) $payment->amount,
+                    'installment_no' => $payment->installment?->installment_no,
                     'status' => $payment->status,
                     'method_label' => $payment->methodLabel(),
                     'status_label' => $payment->statusLabel(),
@@ -117,9 +168,9 @@ class InvoiceController extends Controller
             ],
             'qrisData' => $qrisData,
             'bankAccounts' => $bankAccounts,
-            'canPay' => $remaining > 0
+            'canPay' => $payAmount > 0
                 && $invoice->status !== Invoice::STATUS_CANCELLED
-                && ! $invoice->hasPendingPayment(),
+                && ! $hasPendingForPayment,
         ]);
     }
 
@@ -130,6 +181,7 @@ class InvoiceController extends Controller
 
         $validated = $request->validate([
             'method' => ['required', 'in:qris,transfer'],
+            'installment_id' => ['nullable', 'integer'],
             'proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:500'],
         ], [
@@ -154,6 +206,7 @@ class InvoiceController extends Controller
             $request->file('proof'),
             $validated['notes'] ?? null,
             $request->user(),
+            isset($validated['installment_id']) && $validated['installment_id'] ? (int) $validated['installment_id'] : null,
         );
 
         return redirect()
@@ -201,6 +254,7 @@ class InvoiceController extends Controller
             'status_color' => $invoice->statusColor(),
             'overdue' => $invoice->isOverdue(),
             'has_pending' => $invoice->hasPendingPayment(),
+            'has_installments' => (int) ($invoice->installments_count ?? $invoice->installments()->count()) > 0,
             'has_qris' => (bool) ($invoice->property?->qris?->is_active ?? false),
         ];
     }

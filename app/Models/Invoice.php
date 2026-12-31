@@ -72,6 +72,20 @@ class Invoice extends Model
         return $this->hasMany(Payment::class)->latest();
     }
 
+    public function installments(): HasMany
+    {
+        return $this->hasMany(InvoiceInstallment::class)->orderBy('installment_no');
+    }
+
+    public function isInstallmentPlan(): bool
+    {
+        if ($this->relationLoaded('installments')) {
+            return $this->installments->isNotEmpty();
+        }
+
+        return $this->installments()->exists();
+    }
+
     public function baseAmount(): float
     {
         return (float) max(0, (float) $this->amount - (float) $this->late_fee_amount);

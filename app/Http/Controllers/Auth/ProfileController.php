@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\SessionManagementService;
 use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,10 @@ use Inertia\Response;
 
 class ProfileController extends Controller
 {
-    public function __construct(private TwoFactorService $twoFactor) {}
+    public function __construct(
+        private TwoFactorService $twoFactor,
+        private SessionManagementService $sessions,
+    ) {}
 
     public function edit(Request $request): Response
     {
@@ -31,7 +35,42 @@ class ProfileController extends Controller
             'pushPreferences' => $user->pushPreferences(),
             'pushCategories' => User::PUSH_CATEGORIES,
             'twoFactor' => $this->twoFactorPayload($request, $user),
+            'sessions' => $this->sessions->payload(
+                $user,
+                $request->session()->getId(),
+                $request->ip(),
+                $request->userAgent(),
+            ),
         ]);
+    }
+
+    public function destroySession(Request $request, string $device): RedirectResponse
+    {
+        abort_unless($this->sessions->enabled(), 404);
+
+        $user = $request->user();
+        $currentSessionId = $request->session()->getId();
+
+        if (hash_equals($this->sessions->publicId($currentSessionId), $device)) {
+            return back()->with('error', 'Sesi saat ini tidak dapat dikeluarkan dari daftar ini. Gunakan tombol Keluar untuk mengakhiri sesi Anda.');
+        }
+
+        $revoked = $this->sessions->revoke($user, $device, $currentSessionId);
+
+        return $revoked
+            ? back()->with('success', 'Sesi perangkat berhasil dikeluarkan.')
+            : back()->with('error', 'Sesi tidak ditemukan atau sudah berakhir.');
+    }
+
+    public function destroyOtherSessions(Request $request): RedirectResponse
+    {
+        abort_unless($this->sessions->enabled(), 404);
+
+        $count = $this->sessions->revokeOthers($request->user(), $request->session()->getId());
+
+        return $count > 0
+            ? back()->with('success', "{$count} sesi perangkat lain berhasil dikeluarkan.")
+            : back()->with('error', 'Tidak ada sesi perangkat lain yang aktif.');
     }
 
     public function startTwoFactor(Request $request): RedirectResponse
@@ -194,11 +233,22 @@ class ProfileController extends Controller
         $user->email = $validated['email'];
         $user->phone = $validated['phone'] ?? null;
 
-        if (! empty($validated['password'])) {
+        $passwordChanged = ! empty($validated['password']);
+
+        if ($passwordChanged) {
             $user->password = $validated['password'];
         }
 
         $user->save();
+
+        if ($passwordChanged && $this->sessions->enabled()) {
+            $revoked = $this->sessions->revokeOthers($user, $request->session()->getId());
+
+            return back()->with(
+                'success',
+                'Profil berhasil diperbarui.'.($revoked > 0 ? " {$revoked} sesi perangkat lain dikeluarkan karena perubahan kata sandi." : ''),
+            );
+        }
 
         return back()->with('success', 'Profil berhasil diperbarui.');
     }

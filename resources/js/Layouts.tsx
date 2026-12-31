@@ -14,6 +14,7 @@ import {
     Download,
     FileText,
     Globe,
+    Landmark,
     LayoutDashboard,
     LogOut,
     Megaphone,
@@ -717,6 +718,12 @@ export function ManageLayout({ children }: { children: ReactNode }) {
                     visible: can('invoices.manage') || can('payments.verify') || can('payments.record') || can('bookings.verify'),
                 },
                 { label: 'Pengeluaran', href: '/manage/pengeluaran', icon: TrendingDown, visible: can('expenses.manage') },
+                {
+                    label: 'Rekonsiliasi',
+                    href: '/manage/rekonsiliasi',
+                    icon: Landmark,
+                    visible: can('payments.verify') || can('payments.record') || can('invoices.manage'),
+                },
                 {
                     label: 'Laporan',
                     href: '/manage/laporan',

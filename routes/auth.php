@@ -32,6 +32,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/profil/dua-faktor/konfirmasi', [ProfileController::class, 'confirmTwoFactor'])->name('profile.two-factor.confirm');
     Route::post('/profil/dua-faktor/nonaktifkan', [ProfileController::class, 'disableTwoFactor'])->name('profile.two-factor.disable');
     Route::post('/profil/dua-faktor/kode-pemulihan', [ProfileController::class, 'regenerateRecoveryCodes'])->name('profile.two-factor.recovery-codes');
+    Route::delete('/profil/sesi', [ProfileController::class, 'destroyOtherSessions'])->name('profile.sessions.destroy-others');
+    Route::delete('/profil/sesi/{device}', [ProfileController::class, 'destroySession'])->name('profile.sessions.destroy');
 
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifikasi/terbaru', [NotificationController::class, 'latest'])->name('notifications.latest');

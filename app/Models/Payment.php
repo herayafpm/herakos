@@ -28,6 +28,7 @@ class Payment extends Model
     protected $fillable = [
         'property_id',
         'invoice_id',
+        'installment_id',
         'booking_id',
         'amount',
         'method',
@@ -61,6 +62,11 @@ class Payment extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    public function installment(): BelongsTo
+    {
+        return $this->belongsTo(InvoiceInstallment::class, 'installment_id');
     }
 
     public function booking(): BelongsTo

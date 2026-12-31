@@ -11,6 +11,7 @@ use App\Http\Controllers\Manager\MaintenanceTicketController;
 use App\Http\Controllers\Manager\PaymentController;
 use App\Http\Controllers\Manager\PropertyController;
 use App\Http\Controllers\Manager\QrisController;
+use App\Http\Controllers\Manager\ReconciliationController;
 use App\Http\Controllers\Manager\RenewalController;
 use App\Http\Controllers\Manager\ReportController;
 use App\Http\Controllers\Manager\SettingController;
@@ -63,6 +64,8 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::post('/tagihan/generate', [InvoiceController::class, 'generate'])->name('invoices.generate');
         Route::get('/tagihan/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
         Route::post('/tagihan/{invoice}/pembayaran-manual', [InvoiceController::class, 'storeManualPayment'])->name('invoices.manual-payment');
+        Route::post('/tagihan/{invoice}/cicilan', [InvoiceController::class, 'storeInstallments'])->name('invoices.installments.store');
+        Route::delete('/tagihan/{invoice}/cicilan', [InvoiceController::class, 'destroyInstallments'])->name('invoices.installments.destroy');
         Route::post('/tagihan/{invoice}/batalkan', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
 
         Route::get('/pembayaran', [PaymentController::class, 'index'])->name('payments.index');
@@ -80,6 +83,13 @@ Route::middleware(['auth', 'role:manager,staff'])
 
         Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/laporan/ekspor', [ReportController::class, 'export'])->name('reports.export');
+
+        Route::get('/rekonsiliasi', [ReconciliationController::class, 'index'])->name('reconciliation.index');
+        Route::post('/rekonsiliasi/impor', [ReconciliationController::class, 'import'])->middleware('throttle:10,1')->name('reconciliation.import');
+        Route::post('/rekonsiliasi/cocokkan-semua', [ReconciliationController::class, 'matchAll'])->name('reconciliation.match-all');
+        Route::get('/rekonsiliasi/template/{format}', [ReconciliationController::class, 'template'])->name('reconciliation.template');
+        Route::post('/rekonsiliasi/{mutation}/cocokkan', [ReconciliationController::class, 'match'])->name('reconciliation.match');
+        Route::post('/rekonsiliasi/{mutation}/abaikan', [ReconciliationController::class, 'ignore'])->name('reconciliation.ignore');
 
         Route::get('/prospek', [InquiryController::class, 'index'])->name('inquiries.index');
         Route::put('/prospek/{inquiry}', [InquiryController::class, 'update'])->name('inquiries.update');
