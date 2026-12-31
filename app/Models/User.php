@@ -101,6 +101,11 @@ class User extends Authenticatable
         return $this->hasMany(PushSubscription::class);
     }
 
+    public function canUseTwoFactor(): bool
+    {
+        return $this->isManager() || $this->isStaff();
+    }
+
     public function hasTwoFactorEnabled(): bool
     {
         return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);

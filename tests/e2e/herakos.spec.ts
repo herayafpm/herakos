@@ -96,6 +96,14 @@ test.describe('Dashboard pengelola', () => {
         await expect(page.getByRole('heading', { name: 'Rekonsiliasi Mutasi Bank & QRIS', level: 1 })).toBeVisible();
         await expect(page.getByText('Transfer Andi Pratama sewa Rumah Type 36').first()).toBeVisible();
 
+        await page.goto('/manage/log-aktivitas');
+        await expect(page.getByRole('heading', { name: 'Log Aktivitas', exact: true, level: 1 })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Riwayat aktivitas' })).toBeVisible();
+
+        await page.goto('/manage/kalender');
+        await expect(page.getByRole('heading', { name: 'Kalender Ketersediaan Unit', exact: true, level: 1 })).toBeVisible();
+        await expect(page.getByText('Kamar A1').first()).toBeVisible();
+
         await page.goto('/profil');
         await expect(page.getByRole('heading', { name: 'Verifikasi dua langkah (2FA)' })).toBeVisible();
         await expect(page.getByRole('button', { name: /Aktifkan verifikasi dua langkah/i })).toBeVisible();
@@ -132,9 +140,11 @@ test.describe('Portal penghuni', () => {
 
         await expect(page).toHaveURL(/\/portal$/);
         await expect(page.getByRole('heading', { name: /Halo, Budi Santoso/i })).toBeVisible();
+        await expect(page.getByRole('link', { name: /Unduh kontrak PDF/i }).first()).toBeVisible();
 
         await page.goto('/portal/tagihan/3');
         await expect(page.getByRole('heading', { name: /Tagihan INV-/ })).toBeVisible();
+        await expect(page.getByRole('link', { name: /Unduh PDF/i }).first()).toBeVisible();
         await expect(page.getByText('Bayar dengan QRIS')).toBeVisible();
         await expect(page.getByAltText(/QRIS dinamis/)).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Kirim bukti pembayaran' })).toBeVisible();

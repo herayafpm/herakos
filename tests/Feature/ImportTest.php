@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Invoice;
+use App\Models\InvoiceInstallment;
+use App\Models\Payment;
 use App\Models\Property;
 use App\Models\Tenancy;
 use App\Models\Tenant;
@@ -159,6 +161,81 @@ class ImportTest extends TestCase
         $this->assertSame(0, Invoice::query()->where('tenancy_id', $ended->id)->count());
     }
 
+    public function test_owner_can_import_payments_and_balance_history_for_existing_invoices(): void
+    {
+        $owner = User::factory()->manager()->create();
+        $property = Property::factory()->create(['name' => 'Kos Melati Jaya']);
+        $unit = Unit::factory()->create(['property_id' => $property->id]);
+        $tenant = Tenant::factory()->create(['property_id' => $property->id]);
+        $tenancy = Tenancy::factory()->create([
+            'property_id' => $property->id,
+            'unit_id' => $unit->id,
+            'tenant_id' => $tenant->id,
+        ]);
+        $invoice = Invoice::factory()->create([
+            'tenancy_id' => $tenancy->id,
+            'property_id' => $property->id,
+            'amount' => 2000000,
+        ]);
+        $planInvoice = Invoice::factory()->create([
+            'tenancy_id' => $tenancy->id,
+            'property_id' => $property->id,
+            'period_start' => today()->addMonthNoOverflow()->startOfMonth()->toDateString(),
+            'period_end' => today()->addMonthsNoOverflow(2)->startOfMonth()->subDay()->toDateString(),
+            'amount' => 1000000,
+        ]);
+
+        foreach ([1 => 333333.33, 2 => 333333.33, 3 => 333333.34] as $number => $amount) {
+            InvoiceInstallment::create([
+                'invoice_id' => $planInvoice->id,
+                'installment_no' => $number,
+                'amount' => $amount,
+                'due_date' => today()->addMonthsNoOverflow($number + 1)->toDateString(),
+            ]);
+        }
+
+        $file = $this->csv('pembayaran.csv', [
+            ['properti', 'nomor_tagihan', 'tanggal_bayar', 'nominal', 'metode', 'status', 'cicilan_ke', 'referensi', 'catatan'],
+            ['Kos Melati Jaya', $invoice->invoice_number, '2026-12-10', '1.500.000', 'transfer', 'verified', '', 'TRF-001', 'Saldo awal migrasi.'],
+            ['Kos Melati Jaya', $invoice->invoice_number, '2026-12-11', '100.000', 'tunai', '', '', '', ''],
+            ['Kos Melati Jaya', $planInvoice->invoice_number, '2026-12-12 14:30', '333333.34', 'qris', 'verified', '3', '', 'Cicilan ketiga.'],
+            ['Kos Melati Jaya', 'INV-TIDAK-ADA', '2026-12-10', '500000', 'transfer', '', '', '', ''],
+            ['Kos Melati Jaya', $invoice->invoice_number, '2026-12-10', '900000', 'transfer', '', '', '', 'Melebihi sisa.'],
+        ]);
+
+        $response = $this->actingAs($owner)->post('/manage/impor', ['type' => 'payments', 'file' => $file]);
+
+        $response->assertRedirect('/manage/impor')->assertSessionHas('success');
+        $result = $response->getSession()->get('import_result');
+        $this->assertSame(5, $result['total']);
+        $this->assertSame(3, $result['imported']);
+        $this->assertSame(2, $result['skipped']);
+
+        $invoice->refresh();
+        $this->assertSame(400000.0, $invoice->remainingAmount());
+        $this->assertSame(Invoice::STATUS_PARTIAL, $invoice->status);
+        $this->assertSame(2, $invoice->payments()->count());
+
+        $first = $invoice->payments()->where('amount', 1500000)->firstOrFail();
+        $this->assertSame('transfer', $first->method);
+        $this->assertSame('verified', $first->status);
+        $this->assertSame($owner->id, $first->verified_by);
+        $this->assertSame('2026-12-10', $first->paid_at->toDateString());
+        $this->assertStringContainsString('Impor riwayat: Saldo awal migrasi. Ref: TRF-001', (string) $first->notes);
+
+        $second = $invoice->payments()->where('amount', 100000)->firstOrFail();
+        $this->assertSame('cash', $second->method);
+        $this->assertSame('verified', $second->status);
+
+        $installmentPayment = Payment::query()->where('invoice_id', $planInvoice->id)->firstOrFail();
+        $this->assertNotNull($installmentPayment->installment_id);
+        $this->assertSame(3, $installmentPayment->installment->installment_no);
+        $this->assertSame('qris', $installmentPayment->method);
+        $this->assertSame('14:30', $installmentPayment->paid_at->format('H:i'));
+        $this->assertSame(0.0, $installmentPayment->installment->fresh()->remainingAmount());
+        $this->assertSame(666666.66, round($planInvoice->fresh()->remainingAmount(), 2));
+    }
+
     public function test_owner_can_import_units_from_xlsx_file(): void
     {
         $owner = User::factory()->manager()->create();
@@ -243,8 +320,9 @@ class ImportTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Manage/Import/Index')
-                ->has('types', 3)
+                ->has('types', 4)
                 ->where('types.0.key', 'units')
-                ->where('types.2.key', 'tenancies'));
+                ->where('types.2.key', 'tenancies')
+                ->where('types.3.key', 'payments'));
     }
 }

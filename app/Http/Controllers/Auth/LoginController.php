@@ -52,7 +52,7 @@ class LoginController extends Controller
             ]);
         }
 
-        if ($user->isManager() && $user->hasTwoFactorEnabled()) {
+        if ($user->canUseTwoFactor() && $user->hasTwoFactorEnabled()) {
             $request->session()->put([
                 'two_factor_user_id' => $user->id,
                 'two_factor_remember' => $request->boolean('remember'),
@@ -120,7 +120,7 @@ class LoginController extends Controller
 
         $user = User::query()->find($userId);
 
-        if (! $user || ! $user->is_active || ! $user->isManager() || ! $user->hasTwoFactorEnabled()) {
+        if (! $user || ! $user->is_active || ! $user->canUseTwoFactor() || ! $user->hasTwoFactorEnabled()) {
             $request->session()->forget(['two_factor_user_id', 'two_factor_remember']);
 
             return null;

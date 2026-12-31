@@ -76,7 +76,7 @@ class ProfileController extends Controller
     public function startTwoFactor(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->isManager(), 403);
+        abort_unless($user->canUseTwoFactor(), 403);
 
         if ($user->hasTwoFactorEnabled()) {
             return back()->with('error', 'Verifikasi dua langkah sudah aktif.');
@@ -97,7 +97,7 @@ class ProfileController extends Controller
     public function confirmTwoFactor(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->isManager(), 403);
+        abort_unless($user->canUseTwoFactor(), 403);
 
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:12'],
@@ -119,7 +119,7 @@ class ProfileController extends Controller
     public function disableTwoFactor(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->isManager(), 403);
+        abort_unless($user->canUseTwoFactor(), 403);
 
         $validated = $request->validate([
             'password' => ['required', 'string'],
@@ -150,7 +150,7 @@ class ProfileController extends Controller
     public function regenerateRecoveryCodes(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->isManager(), 403);
+        abort_unless($user->canUseTwoFactor(), 403);
 
         $validated = $request->validate([
             'password' => ['required', 'string'],
@@ -179,7 +179,7 @@ class ProfileController extends Controller
      */
     private function twoFactorPayload(Request $request, User $user): ?array
     {
-        if (! $user->isManager()) {
+        if (! $user->canUseTwoFactor()) {
             return null;
         }
 

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\Property;
 use App\Models\Tenancy;
 use App\Models\Tenant;
@@ -16,7 +18,7 @@ use Throwable;
 
 class ImportService
 {
-    public const TYPES = ['units', 'tenants', 'tenancies'];
+    public const TYPES = ['units', 'tenants', 'tenancies', 'payments'];
 
     public function __construct(
         private SpreadsheetReader $reader,
@@ -80,6 +82,21 @@ class ImportService
                     ['key' => 'catatan', 'label' => 'catatan', 'required' => false, 'hint' => 'Catatan kontrak.', 'example' => 'Kontrak 12 bulan.'],
                 ],
             ],
+            'payments' => [
+                'label' => 'Pembayaran / Saldo Awal',
+                'description' => 'Impor riwayat pembayaran atau saldo awal untuk tagihan yang sudah ada (berdasarkan nomor tagihan). Pembayaran terverifikasi langsung mengurangi sisa tagihan dan tercatat di laporan; tidak mengirim notifikasi ke penghuni.',
+                'columns' => [
+                    ['key' => 'properti', 'label' => 'properti', 'required' => true, 'hint' => 'Nama atau slug properti pemilik tagihan.', 'example' => 'Kos Melati Jaya'],
+                    ['key' => 'nomor_tagihan', 'label' => 'nomor_tagihan', 'required' => true, 'hint' => 'Nomor tagihan yang sudah terdaftar (lihat menu Tagihan).', 'example' => 'INV-202601-ABC123'],
+                    ['key' => 'tanggal_bayar', 'label' => 'tanggal_bayar', 'required' => true, 'hint' => 'Tanggal pembayaran (YYYY-MM-DD / DD/MM/YYYY), boleh dengan jam HH:MM.', 'example' => '2026-01-05'],
+                    ['key' => 'nominal', 'label' => 'nominal', 'required' => true, 'hint' => 'Nominal dibayar, maksimal sisa tagihan/cicilan.', 'example' => '1500000'],
+                    ['key' => 'metode', 'label' => 'metode', 'required' => false, 'hint' => 'transfer, qris, atau tunai (default transfer).', 'example' => 'transfer'],
+                    ['key' => 'status', 'label' => 'status', 'required' => false, 'hint' => 'verified (default) atau pending.', 'example' => 'verified'],
+                    ['key' => 'cicilan_ke', 'label' => 'cicilan_ke', 'required' => false, 'hint' => 'Opsional untuk tagihan bercicilan: nomor cicilan (1, 2, ...). Kosong = cicilan belum lunas pertama.', 'example' => '1'],
+                    ['key' => 'referensi', 'label' => 'referensi', 'required' => false, 'hint' => 'Nomor referensi transaksi (opsional).', 'example' => 'TRF-001'],
+                    ['key' => 'catatan', 'label' => 'catatan', 'required' => false, 'hint' => 'Catatan pembayaran (opsional).', 'example' => 'Saldo awal migrasi.'],
+                ],
+            ],
         ];
     }
 
@@ -111,6 +128,17 @@ class ImportService
                 'kontak_darurat_nama' => 'kontak_darurat_nama', 'emergency_name' => 'kontak_darurat_nama',
                 'kontak_darurat_telepon' => 'kontak_darurat_telepon', 'emergency_phone' => 'kontak_darurat_telepon',
                 'catatan' => 'catatan', 'notes' => 'catatan',
+            ],
+            'payments' => [
+                'property' => 'properti', 'nama_properti' => 'properti', 'properti' => 'properti',
+                'nomor_tagihan' => 'nomor_tagihan', 'invoice_number' => 'nomor_tagihan', 'invoice' => 'nomor_tagihan', 'no_tagihan' => 'nomor_tagihan',
+                'tanggal_bayar' => 'tanggal_bayar', 'paid_at' => 'tanggal_bayar', 'tanggal' => 'tanggal_bayar', 'tgl_bayar' => 'tanggal_bayar', 'tanggal_pembayaran' => 'tanggal_bayar',
+                'nominal' => 'nominal', 'amount' => 'nominal', 'jumlah' => 'nominal',
+                'metode' => 'metode', 'method' => 'metode',
+                'status' => 'status',
+                'cicilan_ke' => 'cicilan_ke', 'installment_no' => 'cicilan_ke', 'cicilan' => 'cicilan_ke',
+                'referensi' => 'referensi', 'reference' => 'referensi', 'ref' => 'referensi',
+                'catatan' => 'catatan', 'notes' => 'catatan', 'keterangan' => 'catatan',
             ],
             default => [
                 'property' => 'properti', 'nama_properti' => 'properti', 'properti' => 'properti',
@@ -181,10 +209,11 @@ class ImportService
             }
 
             try {
-                DB::transaction(function () use ($type, $data, $properties): void {
+                DB::transaction(function () use ($type, $data, $properties, $actor): void {
                     match ($type) {
                         'units' => $this->importUnit($data, $properties),
                         'tenants' => $this->importTenant($data, $properties),
+                        'payments' => $this->importPayment($data, $properties, $actor),
                         default => $this->importTenancy($data, $properties),
                     };
                 });
@@ -554,6 +583,169 @@ class ImportService
         if ($status === Tenancy::STATUS_ACTIVE) {
             $this->billing->createInvoiceForPeriod($tenancy, $start, $start);
         }
+    }
+
+    /**
+     * @param  array<string, string>  $data
+     * @param  array<string, Property>  $properties
+     */
+    private function importPayment(array $data, array $properties, User $actor): void
+    {
+        $property = $this->resolveProperty($data['properti'] ?? '', $properties);
+        $number = trim($data['nomor_tagihan'] ?? '');
+
+        if ($number === '') {
+            throw ValidationException::withMessages(['nomor_tagihan' => 'Nomor tagihan wajib diisi.']);
+        }
+
+        $invoice = Invoice::query()
+            ->with(['tenancy.tenant', 'installments.payments', 'payments'])
+            ->where('invoice_number', $number)
+            ->first();
+
+        if (! $invoice) {
+            throw ValidationException::withMessages(['nomor_tagihan' => "Tagihan \"{$number}\" tidak ditemukan."]);
+        }
+
+        if ($invoice->property_id !== $property->id) {
+            throw ValidationException::withMessages(['nomor_tagihan' => "Tagihan \"{$number}\" bukan milik properti {$property->name}."]);
+        }
+
+        if ($invoice->status === Invoice::STATUS_CANCELLED) {
+            throw ValidationException::withMessages(['nomor_tagihan' => "Tagihan \"{$number}\" sudah dibatalkan."]);
+        }
+
+        if ($invoice->status === Invoice::STATUS_PAID) {
+            throw ValidationException::withMessages(['nomor_tagihan' => "Tagihan \"{$number}\" sudah lunas."]);
+        }
+
+        if ($invoice->payments->contains('status', Payment::STATUS_PENDING)) {
+            throw ValidationException::withMessages(['nomor_tagihan' => "Tagihan \"{$number}\" masih memiliki pembayaran pending; selesaikan verifikasi/tolak terlebih dahulu."]);
+        }
+
+        $rawDate = trim($data['tanggal_bayar'] ?? '');
+        $datePart = preg_replace('/\s+\d{1,2}:\d{2}.*$/', '', $rawDate) ?? $rawDate;
+        $paidAt = $datePart !== '' ? $this->parseDate($datePart) : null;
+
+        if (! $paidAt) {
+            throw ValidationException::withMessages(['tanggal_bayar' => 'Tanggal bayar tidak valid (gunakan YYYY-MM-DD atau DD/MM/YYYY).']);
+        }
+
+        if (preg_match('/(\d{1,2}):(\d{2})/', $rawDate, $time)) {
+            $hour = (int) $time[1];
+            $minute = (int) $time[2];
+
+            if ($hour > 23 || $minute > 59) {
+                throw ValidationException::withMessages(['tanggal_bayar' => 'Jam pada tanggal bayar tidak valid.']);
+            }
+
+            $paidAt->setTime($hour, $minute);
+        }
+
+        $amount = $this->parseMoney($data['nominal'] ?? null);
+
+        if ($amount === null || $amount <= 0) {
+            throw ValidationException::withMessages(['nominal' => 'Nominal pembayaran wajib berupa angka lebih dari 0.']);
+        }
+
+        $method = $this->parsePaymentMethod($data['metode'] ?? '');
+        $status = $this->parsePaymentStatus($data['status'] ?? '');
+        $installment = null;
+
+        if ($invoice->installments->isNotEmpty()) {
+            $installmentNo = $this->parseInt($data['cicilan_ke'] ?? null);
+
+            if ($installmentNo !== null) {
+                $installment = $invoice->installments->firstWhere('installment_no', $installmentNo);
+
+                if (! $installment) {
+                    throw ValidationException::withMessages(['cicilan_ke' => "Cicilan ke-{$installmentNo} tidak ditemukan pada tagihan {$number}."]);
+                }
+            } else {
+                $installment = $invoice->installments->first(fn ($item): bool => $item->remainingAmount() > 0);
+            }
+
+            if (! $installment) {
+                throw ValidationException::withMessages(['nomor_tagihan' => "Semua cicilan pada tagihan \"{$number}\" sudah lunas."]);
+            }
+
+            if ($installment->remainingAmount() <= 0) {
+                throw ValidationException::withMessages(['cicilan_ke' => "Cicilan ke-{$installment->installment_no} sudah lunas."]);
+            }
+
+            if ($installment->hasPendingPayment()) {
+                throw ValidationException::withMessages(['cicilan_ke' => "Cicilan ke-{$installment->installment_no} masih memiliki pembayaran pending."]);
+            }
+
+            $remaining = $installment->remainingAmount();
+            $label = "cicilan ke-{$installment->installment_no}";
+        } else {
+            $remaining = $invoice->remainingAmount();
+            $label = 'tagihan';
+        }
+
+        if ($amount > $remaining + 0.005) {
+            throw ValidationException::withMessages(['nominal' => 'Nominal melebihi sisa '.$label.' (Rp '.number_format($remaining, 0, ',', '.').').']);
+        }
+
+        $notes = trim($data['catatan'] ?? '');
+        $reference = trim($data['referensi'] ?? '');
+
+        if ($reference !== '') {
+            $notes = trim($notes.' Ref: '.$reference);
+        }
+
+        $notes = $notes !== '' ? 'Impor riwayat: '.$notes : 'Impor riwayat pembayaran.';
+
+        Payment::create([
+            'property_id' => $invoice->property_id,
+            'invoice_id' => $invoice->id,
+            'installment_id' => $installment?->id,
+            'amount' => $amount,
+            'method' => $method,
+            'status' => $status,
+            'paid_at' => $paidAt,
+            'verified_by' => $status === Payment::STATUS_VERIFIED ? $actor->id : null,
+            'verified_at' => $status === Payment::STATUS_VERIFIED ? now() : null,
+            'notes' => $notes,
+            'recorded_by' => $actor->id,
+        ]);
+
+        $invoice->recalculateStatus();
+    }
+
+    private function parsePaymentMethod(string $value): string
+    {
+        $value = mb_strtolower(trim($value));
+
+        if ($value === '' || in_array($value, ['transfer', 'transfer bank', 'bank', 'trf'], true)) {
+            return Payment::METHOD_TRANSFER;
+        }
+
+        if ($value === 'qris') {
+            return Payment::METHOD_QRIS;
+        }
+
+        if (in_array($value, ['tunai', 'cash', 'kas'], true)) {
+            return Payment::METHOD_CASH;
+        }
+
+        throw ValidationException::withMessages(['metode' => "Metode pembayaran \"{$value}\" tidak dikenal. Gunakan transfer, qris, atau tunai."]);
+    }
+
+    private function parsePaymentStatus(string $value): string
+    {
+        $value = mb_strtolower(trim($value));
+
+        if ($value === '' || in_array($value, ['verified', 'terverifikasi', 'lunas', 'selesai'], true)) {
+            return Payment::STATUS_VERIFIED;
+        }
+
+        if (in_array($value, ['pending', 'menunggu'], true)) {
+            return Payment::STATUS_PENDING;
+        }
+
+        throw ValidationException::withMessages(['status' => "Status pembayaran \"{$value}\" tidak dikenal. Gunakan verified atau pending."]);
     }
 
     private function parseRentalType(string $value): string

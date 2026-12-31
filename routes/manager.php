@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\Manager\ActivityLogController;
 use App\Http\Controllers\Manager\AnnouncementController;
+use App\Http\Controllers\Manager\AvailabilityController;
 use App\Http\Controllers\Manager\BookingController;
 use App\Http\Controllers\Manager\DashboardController;
 use App\Http\Controllers\Manager\ExpenseController;
@@ -36,6 +39,8 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::delete('/properti/{property}', [PropertyController::class, 'destroy'])->name('properties.destroy');
         Route::delete('/properti/{property}/foto/{photo}', [PropertyController::class, 'destroyPhoto'])->name('properties.photos.destroy');
 
+        Route::get('/kalender', [AvailabilityController::class, 'index'])->name('availability.index');
+
         Route::get('/unit', [UnitController::class, 'index'])->name('units.index');
         Route::post('/unit', [UnitController::class, 'store'])->name('units.store');
         Route::put('/unit/{unit}', [UnitController::class, 'update'])->name('units.update');
@@ -50,6 +55,7 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::get('/kontrak', [TenancyController::class, 'index'])->name('tenancies.index');
         Route::post('/kontrak', [TenancyController::class, 'store'])->name('tenancies.store');
         Route::get('/kontrak/{tenancy}', [TenancyController::class, 'show'])->name('tenancies.show');
+        Route::get('/kontrak/{tenancy}/pdf', [DocumentController::class, 'tenancyManager'])->name('tenancies.pdf');
         Route::post('/kontrak/{tenancy}/akhiri', [TenancyController::class, 'end'])->name('tenancies.end');
         Route::post('/kontrak/{tenancy}/deposit', [TenancyController::class, 'settleDeposit'])->name('tenancies.deposit');
 
@@ -63,6 +69,7 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::get('/tagihan', [InvoiceController::class, 'index'])->name('invoices.index');
         Route::post('/tagihan/generate', [InvoiceController::class, 'generate'])->name('invoices.generate');
         Route::get('/tagihan/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+        Route::get('/tagihan/{invoice}/pdf', [DocumentController::class, 'invoiceManager'])->name('invoices.pdf');
         Route::post('/tagihan/{invoice}/pembayaran-manual', [InvoiceController::class, 'storeManualPayment'])->name('invoices.manual-payment');
         Route::post('/tagihan/{invoice}/cicilan', [InvoiceController::class, 'storeInstallments'])->name('invoices.installments.store');
         Route::delete('/tagihan/{invoice}/cicilan', [InvoiceController::class, 'destroyInstallments'])->name('invoices.installments.destroy');
@@ -103,6 +110,8 @@ Route::middleware(['auth', 'role:manager,staff'])
         Route::delete('/pengumuman/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
 
         Route::middleware('role:manager')->group(function (): void {
+            Route::get('/log-aktivitas', [ActivityLogController::class, 'index'])->name('activity.index');
+
             Route::get('/impor', [ImportController::class, 'index'])->name('import.index');
             Route::post('/impor', [ImportController::class, 'store'])->middleware('throttle:10,1')->name('import.store');
             Route::get('/impor/template/{type}/{format}', [ImportController::class, 'template'])->name('import.template');

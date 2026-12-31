@@ -67,7 +67,7 @@ export default function ImportIndex({ types, result }: Props) {
             <Head title="Impor Data Awal" />
             <PageHeader
                 title="Impor Data Awal"
-                description="Migrasikan data unit, penghuni, dan kontrak dari spreadsheet CSV atau Excel (XLSX) ke Herakos."
+                description="Migrasikan data unit, penghuni, kontrak, dan riwayat pembayaran/saldo awal dari spreadsheet CSV atau Excel (XLSX) ke Herakos."
             />
 
             <div className="mb-6 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3.5 text-sm leading-6 text-sky-900">
@@ -79,7 +79,7 @@ export default function ImportIndex({ types, result }: Props) {
                 </p>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 {types.map((type) => {
                     const isActive = type.key === active?.key;
                     return (
@@ -186,10 +186,11 @@ export default function ImportIndex({ types, result }: Props) {
                     <SectionCard title="Tips agar impor lancar">
                         <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-slate-600">
                             <li>Nama properti harus sama persis (tidak peka huruf besar/kecil) dengan nama atau slug properti di Herakos.</li>
-                            <li>Untuk kontrak, unit harus sudah ada; impor <b>Unit</b> terlebih dahulu, lalu <b>Penghuni</b>, terakhir <b>Kontrak</b>.</li>
-                            <li>Format tanggal yang diterima: <span className="font-mono text-xs">YYYY-MM-DD</span> atau <span className="font-mono text-xs">DD/MM/YYYY</span>.</li>
+                            <li>Urutan yang disarankan: impor <b>Unit</b> → <b>Penghuni</b> → <b>Kontrak</b> → <b>Pembayaran / Saldo Awal</b>.</li>
+                            <li>Format tanggal yang diterima: <span className="font-mono text-xs">YYYY-MM-DD</span> atau <span className="font-mono text-xs">DD/MM/YYYY</span>; tanggal bayar boleh ditambah jam <span className="font-mono text-xs">HH:MM</span>.</li>
                             <li>Angka boleh memakai titik ribuan (mis. <span className="font-mono text-xs">1.500.000</span>) atau angka biasa.</li>
                             <li>Kontrak aktif otomatis membuat tagihan pertama; kontrak yang bentrok dengan kontrak aktif lain pada unit yang sama dilewati.</li>
+                            <li>Impor pembayaran mencocokkan <b>nomor tagihan</b> yang sudah ada; pembayaran terverifikasi langsung mengurangi sisa tagihan/cicilan dan tidak mengirim notifikasi.</li>
                         </ul>
                     </SectionCard>
                 </div>

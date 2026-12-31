@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\PaymentReceiptController;
 use App\Http\Controllers\Tenant\AnnouncementController;
 use App\Http\Controllers\Tenant\InvoiceController;
@@ -15,6 +16,8 @@ Route::middleware(['auth', 'role:tenant'])
         Route::get('/', [PortalController::class, 'dashboard'])->name('dashboard');
         Route::get('/tagihan', [InvoiceController::class, 'index'])->name('invoices.index');
         Route::get('/tagihan/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+        Route::get('/tagihan/{invoice}/pdf', [DocumentController::class, 'invoicePortal'])->name('invoices.pdf');
+        Route::get('/kontrak/{tenancy}/pdf', [DocumentController::class, 'tenancyPortal'])->name('tenancies.pdf');
         Route::post('/tagihan/{invoice}/bayar', [InvoiceController::class, 'pay'])
             ->middleware('throttle:10,1')
             ->name('invoices.pay');

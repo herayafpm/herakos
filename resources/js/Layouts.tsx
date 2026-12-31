@@ -6,6 +6,7 @@ import {
     Building2,
     CalendarCheck,
     CalendarClock,
+    CalendarDays,
     Check,
     CheckCheck,
     Copy,
@@ -14,6 +15,7 @@ import {
     Download,
     FileText,
     Globe,
+    History,
     Landmark,
     LayoutDashboard,
     LogOut,
@@ -680,6 +682,12 @@ export function ManageLayout({ children }: { children: ReactNode }) {
                 { label: 'Properti', href: '/manage/properti', icon: Building2, visible: can('properties.update') },
                 { label: 'Unit', href: '/manage/unit', icon: DoorOpen, visible: can('units.manage') },
                 {
+                    label: 'Kalender',
+                    href: '/manage/kalender',
+                    icon: CalendarDays,
+                    visible: can('units.manage') || can('tenancies.manage') || can('bookings.view') || can('bookings.manage'),
+                },
+                {
                     label: 'Penghuni',
                     href: '/manage/penghuni',
                     icon: Users,
@@ -737,6 +745,7 @@ export function ManageLayout({ children }: { children: ReactNode }) {
             items: [
                 { label: 'Staf', href: '/manage/staf', icon: UserCog, visible: access.is_manager },
                 { label: 'Impor Data', href: '/manage/impor', icon: Upload, visible: access.is_manager },
+                { label: 'Log Aktivitas', href: '/manage/log-aktivitas', icon: History, visible: access.is_manager },
                 { label: 'QRIS', href: '/manage/qris', icon: QrCode, visible: access.is_manager },
                 { label: 'Pengaturan', href: '/manage/pengaturan', icon: Settings, visible: access.is_manager },
             ],

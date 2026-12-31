@@ -216,18 +216,58 @@ class TwoFactorTest extends TestCase
         $this->assertAuthenticatedAs($owner);
     }
 
-    public function test_non_owner_cannot_manage_two_factor(): void
+    public function test_tenant_cannot_manage_two_factor(): void
     {
-        $staff = User::factory()->staff()->create();
+        $tenant = User::factory()->tenant()->create();
 
-        $this->actingAs($staff)
+        $this->actingAs($tenant)
             ->get('/profil')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('twoFactor', null));
 
-        $this->actingAs($staff)->post('/profil/dua-faktor/mulai')->assertForbidden();
-        $this->actingAs($staff)->post('/profil/dua-faktor/konfirmasi', ['code' => '123456'])->assertForbidden();
-        $this->actingAs($staff)->post('/profil/dua-faktor/nonaktifkan', ['password' => 'password', 'code' => '123456'])->assertForbidden();
+        $this->actingAs($tenant)->post('/profil/dua-faktor/mulai')->assertForbidden();
+        $this->actingAs($tenant)->post('/profil/dua-faktor/konfirmasi', ['code' => '123456'])->assertForbidden();
+        $this->actingAs($tenant)->post('/profil/dua-faktor/nonaktifkan', ['password' => 'password', 'code' => '123456'])->assertForbidden();
+    }
+
+    public function test_staff_can_enable_two_factor_and_login_requires_challenge(): void
+    {
+        $staff = User::factory()->staff()->create(['email' => 'staf2fa@example.com']);
+        $service = app(TwoFactorService::class);
+
+        $this->actingAs($staff)
+            ->get('/profil')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('twoFactor.enabled', false)
+                ->where('twoFactor.pending', false));
+
+        $this->actingAs($staff)
+            ->post('/profil/dua-faktor/mulai')
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $staff->refresh();
+        $this->assertTrue($staff->hasPendingTwoFactorSetup());
+
+        $this->actingAs($staff)
+            ->post('/profil/dua-faktor/konfirmasi', ['code' => $service->currentCode($staff->two_factor_secret)])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertTrue($staff->fresh()->hasTwoFactorEnabled());
+        $this->assertTrue($staff->canUseTwoFactor());
+
+        // Logout lalu login: staf dengan 2FA aktif harus melewati tantangan.
+        $this->post('/keluar');
+
+        $this->post('/masuk', ['email' => $staff->email, 'password' => 'password'])
+            ->assertRedirect('/masuk/dua-faktor');
+        $this->assertGuest();
+
+        $this->post('/masuk/dua-faktor', ['code' => $service->currentCode($staff->two_factor_secret)])
+            ->assertRedirect('/manage');
+        $this->assertAuthenticatedAs($staff);
     }
 
     public function test_two_factor_service_rejects_wrong_and_expired_codes(): void

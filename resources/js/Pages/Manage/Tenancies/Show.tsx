@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, CalendarX2, HandCoins, MessageCircle } from 'lucide-react';
+import { ArrowLeft, CalendarX2, FileDown, HandCoins, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Field, Modal, PageHeader, SectionCard, formatDate, formatDateTime, formatRupiah } from '../../../Components/ui';
 
@@ -114,6 +114,9 @@ export default function TenancyShow({ tenancy, canManage, canSettleDeposit }: Pr
                 <Link href="/manage/kontrak" className="hk-btn hk-btn-secondary">
                     <ArrowLeft className="h-4 w-4" /> Kembali
                 </Link>
+                <a href={`/manage/kontrak/${tenancy.id}/pdf`} target="_blank" rel="noreferrer" className="hk-btn hk-btn-secondary">
+                    <FileDown className="h-4 w-4" /> Kontrak PDF
+                </a>
                 {canManage && tenancy.status === 'active' ? (
                     <button type="button" onClick={() => setEndOpen(true)} className="hk-btn hk-btn-danger">
                         <CalendarX2 className="h-4 w-4" /> Akhiri kontrak

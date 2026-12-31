@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Check, Clock, Copy, FileText, Landmark, Printer, QrCode, Receipt, Send, ShieldCheck, Upload, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Clock, Copy, FileDown, FileText, Landmark, Printer, QrCode, Receipt, Send, ShieldCheck, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Field, PageHeader, SectionCard, formatDate, formatDateTime, formatRupiah } from '../../../Components/ui';
 import type { PageProps } from '../../../types';
@@ -129,6 +129,9 @@ export default function PortalInvoiceShow({ invoice, qrisData, bankAccounts, can
                 <button type="button" onClick={() => window.print()} className="hk-btn hk-btn-secondary no-print">
                     <Printer className="h-4 w-4" /> Cetak
                 </button>
+                <a href={`/portal/tagihan/${invoice.id}/pdf`} target="_blank" rel="noreferrer" className="hk-btn hk-btn-secondary no-print">
+                    <FileDown className="h-4 w-4" /> Unduh PDF
+                </a>
             </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-12">

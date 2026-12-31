@@ -169,7 +169,7 @@ export default function Profile({ profile, pushPreferences, pushCategories, twoF
             {twoFactor ? (
                 <SectionCard
                     title="Verifikasi dua langkah (2FA)"
-                    description="Lindungi akun owner dengan kode 6 digit dari aplikasi autentikator (Google Authenticator, Authy, Microsoft Authenticator, atau 1Password)."
+                    description="Lindungi akun owner & staf dengan kode 6 digit dari aplikasi autentikator (Google Authenticator, Authy, Microsoft Authenticator, atau 1Password)."
                     className="mt-6"
                 >
                     {twoFactor.recovery_codes && twoFactor.recovery_codes.length > 0 ? (
@@ -198,7 +198,7 @@ export default function Profile({ profile, pushPreferences, pushCategories, twoF
                                 <span className="text-xs text-slate-500">{twoFactor.recovery_codes_remaining} kode pemulihan tersisa</span>
                             </div>
                             <p className="text-sm leading-6 text-slate-600">
-                                Saat masuk sebagai owner, Anda diminta kata sandi lalu kode 6 digit dari aplikasi autentikator (atau kode pemulihan).
+                                Saat masuk, Anda diminta kata sandi lalu kode 6 digit dari aplikasi autentikator (atau kode pemulihan).
                             </p>
                             <div className="grid gap-4 lg:grid-cols-2">
                                 <form onSubmit={regenerateRecoveryCodes} className="space-y-3 rounded-xl border border-slate-200 p-4">
@@ -297,8 +297,8 @@ export default function Profile({ profile, pushPreferences, pushCategories, twoF
                     ) : (
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-sm leading-6 text-slate-600">
-                                Verifikasi dua langkah belum aktif. Setelah diaktifkan, setiap login owner memerlukan kata sandi dan kode dari
-                                aplikasi autentikator. Anda juga akan mendapatkan 8 kode pemulihan sekali pakai.
+                                Verifikasi dua langkah belum aktif. Setelah diaktifkan, setiap login memerlukan kata sandi dan kode dari aplikasi
+                                autentikator. Anda juga akan mendapatkan 8 kode pemulihan sekali pakai.
                             </p>
                             <form onSubmit={startTwoFactor} className="shrink-0">
                                 <button type="submit" disabled={startForm.processing} className="hk-btn hk-btn-primary">

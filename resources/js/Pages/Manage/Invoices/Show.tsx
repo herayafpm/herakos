@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, CalendarRange, Check, FileImage, FileText, MessageCircle, Printer, Receipt, Trash2, Wallet, X } from 'lucide-react';
+import { ArrowLeft, CalendarRange, Check, FileDown, FileImage, FileText, MessageCircle, Printer, Receipt, Trash2, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Field, Modal, PageHeader, SectionCard, formatDate, formatDateTime, formatRupiah, todayString } from '../../../Components/ui';
 import type { PageProps } from '../../../types';
@@ -177,6 +177,9 @@ export default function InvoiceShow({ invoice, canManage, canRecord, canVerify }
                 <button type="button" onClick={() => window.print()} className="hk-btn hk-btn-secondary no-print">
                     <Printer className="h-4 w-4" /> Cetak
                 </button>
+                <a href={`/manage/tagihan/${invoice.id}/pdf`} target="_blank" rel="noreferrer" className="hk-btn hk-btn-secondary no-print">
+                    <FileDown className="h-4 w-4" /> Unduh PDF
+                </a>
                 {invoice.whatsapp_url && invoice.remaining > 0 && invoice.status !== 'cancelled' ? (
                     <a href={invoice.whatsapp_url} target="_blank" rel="noreferrer" className="hk-btn hk-btn-secondary no-print">
                         <MessageCircle className="h-4 w-4" /> Ingatkan via WhatsApp

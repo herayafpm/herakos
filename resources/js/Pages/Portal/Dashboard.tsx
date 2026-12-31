@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { AlertTriangle, CalendarDays, CheckCircle2, Clock, CreditCard, Home, Megaphone, Receipt, Wallet } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock, CreditCard, FileDown, Home, Megaphone, Receipt, Wallet } from 'lucide-react';
 import { Badge, EmptyState, PageHeader, SectionCard, StatCard, formatDate, formatDateTime, formatRupiah } from '../../Components/ui';
 
 interface TenancyInfo {
@@ -153,6 +153,9 @@ export default function PortalDashboard({ tenant, tenancy, summary, invoices, pa
                                         <dd className="font-medium text-slate-900">Tanggal {tenancy.due_day} setiap periode</dd>
                                     </div>
                                 </dl>
+                                <a href={`/portal/kontrak/${tenancy.id}/pdf`} target="_blank" rel="noreferrer" className="hk-btn hk-btn-secondary hk-btn-sm w-full">
+                                    <FileDown className="h-3.5 w-3.5" /> Unduh kontrak PDF
+                                </a>
                             </div>
                         ) : (
                             <EmptyState title="Belum ada kontrak" description="Kontrak sewa Anda akan tampil di sini setelah check-in." />
